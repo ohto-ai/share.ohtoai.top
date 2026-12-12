@@ -1,0 +1,40 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "share-ohtoai-top",
+	"main": "worker/index.ts",
+	"compatibility_date": "2025-11-01",
+	"observability": {
+		"enabled": true
+	},
+	// 管理端由 Cloudflare Access 保护，因此不开放 workers.dev，避免绕过 Access。
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [
+		{
+			"pattern": "share.ohtoai.top",
+			"custom_domain": true
+		}
+	],
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "share-ohtoai-files"
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "share-ohtoai-db",
+			"database_id": "a82ab570-cb41-4ee3-9274-11bc9b7f9587",
+			"migrations_dir": "migrations"
+		}
+	]
+}
