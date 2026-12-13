@@ -42,6 +42,24 @@ export async function sha256Base64Url(value: string): Promise<string> {
   return bytesToBase64Url(new Uint8Array(digest));
 }
 
+/**
+ * 以固定时间比较两个字符串。先各自做 SHA-256，避免长度和内容差异
+ * 通过比较耗时泄露。
+ */
+export async function timingSafeEqualText(
+  a: string,
+  b: string,
+): Promise<boolean> {
+  const [digestA, digestB] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(a)),
+    crypto.subtle.digest('SHA-256', encoder.encode(b)),
+  ]);
+  return constantTimeEqual(
+    new Uint8Array(digestA),
+    new Uint8Array(digestB),
+  );
+}
+
 export async function signPayload<T extends { exp: number }>(
   payload: T,
   secret: string,

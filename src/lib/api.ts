@@ -75,7 +75,7 @@ async function request<T>(
     }
     throw new ApiError(
       0,
-      '网络请求失败，请检查连接，或重新登录 Cloudflare Access',
+      '网络请求失败，请检查连接后重试',
       'NETWORK_ERROR',
     );
   }
@@ -88,7 +88,7 @@ async function request<T>(
   if (!contentType.includes('application/json')) {
     throw new ApiError(
       0,
-      '收到非预期的响应，Cloudflare Access 会话可能已过期',
+      '收到非预期的响应，请刷新页面后重试',
       'BAD_RESPONSE',
     );
   }
@@ -119,6 +119,17 @@ export const api = {
   admin: {
     session(): Promise<AdminSession> {
       return request('/api/admin/session');
+    },
+
+    login(password: string): Promise<AdminSession> {
+      return request('/api/admin/login', {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      });
+    },
+
+    logout(): Promise<{ ok: true }> {
+      return request('/api/admin/logout', { method: 'POST' });
     },
 
     tree(): Promise<AdminTreeResponse> {

@@ -133,18 +133,26 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   padding: 8px 10px;
   border: 0;
   border-radius: 8px;
   background: none;
   color: var(--text-muted);
+  font-family: inherit;
   font-size: 12px;
   text-align: left;
+  cursor: pointer;
 }
 
 .sidebar-action:hover {
   background: var(--surface-2);
   color: var(--text);
+}
+
+.sidebar-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .sidebar-dev-note {
@@ -1053,6 +1061,17 @@
   color: var(--text-muted);
   font-size: 12px;
   line-height: 1.7;
+}
+
+.gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.gate-form .form-error {
+  margin-top: 2px;
 }
 
 .gate-hint p + p {

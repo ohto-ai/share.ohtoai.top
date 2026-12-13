@@ -68,6 +68,7 @@ export default function AdminWorkspace({ session }: Props) {
   const [moveTarget, setMoveTarget] = useState<AdminChild | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminChild | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const dragDepth = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -227,6 +228,18 @@ export default function AdminWorkspace({ session }: Props) {
     }
   };
 
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await api.admin.logout();
+      window.location.reload();
+    } catch (caught) {
+      toast.error(errorMessage(caught));
+      setLoggingOut(false);
+    }
+  };
+
   const deleteMessage = deleteTarget
     ? deleteTarget.kind === 'folder'
       ? `确定删除文件夹「${deleteTarget.name}」吗？其中的所有子文件夹和文件都会被永久删除，无法恢复。`
@@ -317,11 +330,21 @@ export default function AdminWorkspace({ session }: Props) {
             <ArrowUpRight size={15} />
             查看站点
           </a>
-          {session.logoutUrl ? (
+          {session.method === 'access' && session.logoutUrl ? (
             <a className="sidebar-action" href={session.logoutUrl}>
               <LogOut size={15} />
               退出登录
             </a>
+          ) : session.method === 'password' ? (
+            <button
+              type="button"
+              className="sidebar-action"
+              onClick={() => void handleLogout()}
+              disabled={loggingOut}
+            >
+              <LogOut size={15} />
+              {loggingOut ? '正在退出…' : '退出登录'}
+            </button>
           ) : (
             <span className="sidebar-dev-note">本地开发模式</span>
           )}
@@ -349,6 +372,8 @@ export default function AdminWorkspace({ session }: Props) {
             <ThemeToggle />
             {session.dev ? (
               <span className="dev-badge">本地开发</span>
+            ) : session.method === 'password' ? (
+              <span className="dev-badge">密码登录</span>
             ) : (
               <span className="admin-user-email" title={session.email}>
                 {session.email}

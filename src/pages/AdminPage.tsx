@@ -1,6 +1,9 @@
 import {
   ArrowLeft,
+  Eye,
+  EyeOff,
   Loader2,
+  LockKeyhole,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -9,6 +12,7 @@ import {
   useCallback,
   useEffect,
   useState,
+  type FormEvent,
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
@@ -53,6 +57,10 @@ export default function AdminPage() {
   const [session, setSession] = useState<AdminSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<ApiError | null>(null);
+  const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,6 +87,34 @@ export default function AdminPage() {
     document.title = `管理后台 · ${settings.siteName}`;
   }, [settings.siteName]);
 
+  const handleLogin = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!password.trim() || passwordBusy) return;
+
+    setPasswordBusy(true);
+    setPasswordError('');
+    try {
+      const next = await api.admin.login(password);
+      setSession(next);
+      setError(null);
+      setPassword('');
+    } catch (caught) {
+      if (
+        isApiError(caught) &&
+        caught.status === 429 &&
+        caught.data?.retryAfter
+      ) {
+        setPasswordError(
+          `${errorMessage(caught)}（约 ${caught.data.retryAfter} 秒）`,
+        );
+      } else {
+        setPasswordError(errorMessage(caught));
+      }
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="admin-gate">
@@ -103,7 +139,7 @@ export default function AdminPage() {
     return (
       <AccessGate
         icon="shield"
-        title="需要配置 Cloudflare Access"
+        title="需要配置管理登录方式"
         message={error.message}
         actions={
           <>
@@ -123,17 +159,20 @@ export default function AdminPage() {
         }
       >
         <ol className="gate-steps">
-          <li>在 Zero Trust → Access → Applications 新建 Self-hosted 应用。</li>
           <li>
-            在同一应用里添加 <code>/admin</code> 与{' '}
+            <strong>密码登录</strong>：用{' '}
+            <code>wrangler secret put ADMIN_PASSWORD</code>{' '}
+            设置管理密码（并确保已设置 <code>SESSION_SECRET</code>）。
+          </li>
+          <li>
+            <strong>Cloudflare Access</strong>：在 Zero Trust → Access →
+            Applications 新建 Self-hosted 应用，并添加 <code>/admin</code> 与{' '}
             <code>/api/admin</code> 两个路径。
           </li>
           <li>
-            为应用配置 Allow 策略，并复制 Application Audience (AUD)。
-          </li>
-          <li>
-            在 Worker 中设置 <code>ACCESS_TEAM_DOMAIN</code> 与{' '}
-            <code>ACCESS_AUD</code> 后重新部署。
+            选择 Access 时，在 Worker 中设置{' '}
+            <code>ACCESS_TEAM_DOMAIN</code> 与 <code>ACCESS_AUD</code>{' '}
+            后重新部署。
           </li>
         </ol>
         <p className="gate-note">
@@ -144,7 +183,121 @@ export default function AdminPage() {
     );
   }
 
-  if (error.status === 401 || error.status === 0) {
+  if (error.status === 401 && error.data?.passwordAuth) {
+    const accessConfigured = error.data.accessAuth === true;
+
+    return (
+      <AccessGate
+        icon="login"
+        title="登录管理后台"
+        message={
+          accessConfigured
+            ? '输入管理密码；如果浏览器已通过 Cloudflare Access 验证，也可以刷新页面重试。'
+            : '输入管理密码以进入管理后台。'
+        }
+        actions={
+          <>
+            <Link to="/" className="btn btn-secondary">
+              <ArrowLeft size={15} />
+              返回文件库
+            </Link>
+            {accessConfigured ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => window.location.reload()}
+              >
+                <RefreshCw size={15} />
+                使用 Cloudflare Access
+              </button>
+            ) : null}
+          </>
+        }
+      >
+        <form className="gate-form" onSubmit={handleLogin}>
+          <label className="field-label" htmlFor="admin-password">
+            管理密码
+          </label>
+          <div className="password-field">
+            <span className="password-field-icon" aria-hidden>
+              <LockKeyhole size={16} />
+            </span>
+            <input
+              id="admin-password"
+              type={passwordVisible ? 'text' : 'password'}
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (passwordError) setPasswordError('');
+              }}
+              placeholder="输入管理密码"
+              autoComplete="current-password"
+              autoFocus
+              disabled={passwordBusy}
+            />
+            <button
+              type="button"
+              className="password-eye"
+              onClick={() => setPasswordVisible((current) => !current)}
+              aria-label={passwordVisible ? '隐藏密码' : '显示密码'}
+              tabIndex={-1}
+            >
+              {passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+
+          {passwordError ? (
+            <div className="form-error" role="alert">
+              {passwordError}
+            </div>
+          ) : null}
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-block"
+            disabled={passwordBusy || !password.trim()}
+          >
+            {passwordBusy ? (
+              <>
+                <Loader2 size={16} className="spin" />
+                正在验证…
+              </>
+            ) : (
+              '登录'
+            )}
+          </button>
+        </form>
+      </AccessGate>
+    );
+  }
+
+  if (error.status === 0) {
+    return (
+      <AccessGate
+        icon="error"
+        title="无法连接管理接口"
+        message={error.message}
+        actions={
+          <>
+            <Link to="/" className="btn btn-secondary">
+              <ArrowLeft size={15} />
+              返回文件库
+            </Link>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void load()}
+            >
+              <RefreshCw size={15} />
+              重试
+            </button>
+          </>
+        }
+      />
+    );
+  }
+
+  if (error.status === 401) {
     return (
       <AccessGate
         icon="login"

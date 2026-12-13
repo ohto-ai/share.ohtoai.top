@@ -141,6 +141,29 @@ try {
   assert.equal(session.data.dev, true);
   log('local development admin session');
 
+  // 可选：Worker 的 .dev.vars 中设置相同的 ADMIN_PASSWORD 后，
+  // 用 SMOKE_ADMIN_PASSWORD 环境变量开启密码登录测试。
+  if (process.env.SMOKE_ADMIN_PASSWORD) {
+    const login = await request('/api/admin/login', {
+      method: 'POST',
+      body: { password: process.env.SMOKE_ADMIN_PASSWORD },
+    });
+    assert.equal(login.data.method, 'password');
+    assert.equal(login.data.dev, false);
+
+    const passwordSession = await request('/api/admin/session', {
+      cookie: cookieHeader(login.response),
+    });
+    assert.equal(passwordSession.data.method, 'password');
+
+    const logout = await request('/api/admin/logout', {
+      method: 'POST',
+      cookie: cookieHeader(login.response),
+    });
+    assert.equal(logout.data.ok, true);
+    log('password admin login / logout');
+  }
+
   const publicFolder = await admin('/api/admin/folders', {
     method: 'POST',
     body: {
