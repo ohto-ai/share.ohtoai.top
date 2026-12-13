@@ -103,19 +103,11 @@ export interface ApiErrorBody {
   code?: string;
   lockedFolder?: LockedFolderRef;
   retryAfter?: number;
-  /** 401 时提示前端是否可以用密码登录。 */
-  passwordAuth?: boolean;
-  /** 401 时提示前端 Worker 是否配置了 Cloudflare Access。 */
-  accessAuth?: boolean;
 }
-
-export type AdminAuthMethod = 'access' | 'password' | 'dev';
 
 export interface AdminSession {
   email: string;
   dev: boolean;
-  method: AdminAuthMethod;
-  logoutUrl: string | null;
 }
 
 export interface AdminStats {

@@ -330,12 +330,9 @@ export default function AdminWorkspace({ session }: Props) {
             <ArrowUpRight size={15} />
             查看站点
           </a>
-          {session.method === 'access' && session.logoutUrl ? (
-            <a className="sidebar-action" href={session.logoutUrl}>
-              <LogOut size={15} />
-              退出登录
-            </a>
-          ) : session.method === 'password' ? (
+          {session.dev ? (
+            <span className="sidebar-dev-note">本地开发模式</span>
+          ) : (
             <button
               type="button"
               className="sidebar-action"
@@ -345,8 +342,6 @@ export default function AdminWorkspace({ session }: Props) {
               <LogOut size={15} />
               {loggingOut ? '正在退出…' : '退出登录'}
             </button>
-          ) : (
-            <span className="sidebar-dev-note">本地开发模式</span>
           )}
         </div>
       </aside>
@@ -372,12 +367,8 @@ export default function AdminWorkspace({ session }: Props) {
             <ThemeToggle />
             {session.dev ? (
               <span className="dev-badge">本地开发</span>
-            ) : session.method === 'password' ? (
-              <span className="dev-badge">密码登录</span>
             ) : (
-              <span className="admin-user-email" title={session.email}>
-                {session.email}
-              </span>
+              <span className="dev-badge">密码登录</span>
             )}
             <a
               href="/"

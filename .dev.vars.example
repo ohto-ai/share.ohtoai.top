@@ -5,10 +5,5 @@ SESSION_SECRET=replace-with-a-long-random-string
 # 仅本地启用开发管理身份；生产环境不要设置这一项。
 DEV_MODE=true
 
-# 管理后台登录方式（二选一或同时配置）
-# 方式一：密码登录，不依赖 Cloudflare Access，国内网络更稳定。
+# 管理后台密码登录；生产环境请设置为强密码。
 # ADMIN_PASSWORD=replace-with-a-strong-password
-
-# 方式二：Cloudflare Access。设置后登录会经过 cloudflareaccess.com。
-# ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
-# ACCESS_AUD=your-access-application-aud-tag

@@ -6,7 +6,7 @@
 	"observability": {
 		"enabled": true
 	},
-	// 管理端由 Cloudflare Access 保护，因此不开放 workers.dev，避免绕过 Access。
+	// 统一走自定义域名，不开放 workers.dev / Preview URL。
 	"workers_dev": false,
 	"preview_urls": false,
 	"routes": [

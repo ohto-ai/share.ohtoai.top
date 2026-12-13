@@ -148,13 +148,14 @@ try {
       method: 'POST',
       body: { password: process.env.SMOKE_ADMIN_PASSWORD },
     });
-    assert.equal(login.data.method, 'password');
     assert.equal(login.data.dev, false);
+    assert.equal(login.data.email, '密码登录');
 
     const passwordSession = await request('/api/admin/session', {
       cookie: cookieHeader(login.response),
     });
-    assert.equal(passwordSession.data.method, 'password');
+    assert.equal(passwordSession.data.dev, false);
+    assert.equal(passwordSession.data.email, '密码登录');
 
     const logout = await request('/api/admin/logout', {
       method: 'POST',

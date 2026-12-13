@@ -1,13 +1,9 @@
-import type { AdminAuthMethod } from '../shared/types';
-
 export interface Env {
   DB: D1Database;
   BUCKET: R2Bucket;
   ASSETS: Fetcher;
   SESSION_SECRET?: string;
-  ACCESS_TEAM_DOMAIN?: string;
-  ACCESS_AUD?: string;
-  /** 可选：管理后台密码登录。设置后可以完全不依赖 Cloudflare Access。 */
+  /** 管理后台密码登录。生产环境通过 wrangler secret put 配置。 */
   ADMIN_PASSWORD?: string;
   /** 仅在本地 .dev.vars 中设置为 "true"，生产环境不要配置。 */
   DEV_MODE?: string;
@@ -16,7 +12,6 @@ export interface Env {
 export interface AdminIdentity {
   email: string;
   dev: boolean;
-  method: AdminAuthMethod;
 }
 
 export interface AppVariables {

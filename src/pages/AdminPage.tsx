@@ -29,7 +29,7 @@ interface GateProps {
   actions: ReactNode;
 }
 
-function AccessGate({ icon, title, message, children, actions }: GateProps) {
+function AdminGate({ icon, title, message, children, actions }: GateProps) {
   return (
     <div className="admin-gate">
       <div className="gate-card">
@@ -42,7 +42,7 @@ function AccessGate({ icon, title, message, children, actions }: GateProps) {
             <ShieldAlert size={26} />
           )}
         </span>
-        <span className="eyebrow">ADMIN ACCESS</span>
+        <span className="eyebrow">ADMIN LOGIN</span>
         <h1>{title}</h1>
         <p className="gate-message">{message}</p>
         {children}
@@ -137,9 +137,9 @@ export default function AdminPage() {
 
   if (error.status === 503) {
     return (
-      <AccessGate
+      <AdminGate
         icon="shield"
-        title="需要配置管理登录方式"
+        title="需要配置管理密码"
         message={error.message}
         actions={
           <>
@@ -160,58 +160,34 @@ export default function AdminPage() {
       >
         <ol className="gate-steps">
           <li>
-            <strong>密码登录</strong>：用{' '}
             <code>wrangler secret put ADMIN_PASSWORD</code>{' '}
-            设置管理密码（并确保已设置 <code>SESSION_SECRET</code>）。
+            设置管理密码。
           </li>
           <li>
-            <strong>Cloudflare Access</strong>：在 Zero Trust → Access →
-            Applications 新建 Self-hosted 应用，并添加 <code>/admin</code> 与{' '}
-            <code>/api/admin</code> 两个路径。
+            <code>wrangler secret put SESSION_SECRET</code>{' '}
+            设置至少 16 个字符的签名密钥。
           </li>
-          <li>
-            选择 Access 时，在 Worker 中设置{' '}
-            <code>ACCESS_TEAM_DOMAIN</code> 与 <code>ACCESS_AUD</code>{' '}
-            后重新部署。
-          </li>
+          <li>重新部署 Worker 后访问本页。</li>
         </ol>
         <p className="gate-note">
           本地 .dev.vars 中同时设置 <code>DEV_MODE=true</code>{' '}
           且请求不经过 Cloudflare 边缘时，才会进入开发管理模式；生产环境请勿设置该变量。
         </p>
-      </AccessGate>
+      </AdminGate>
     );
   }
 
-  if (error.status === 401 && error.data?.passwordAuth) {
-    const accessConfigured = error.data.accessAuth === true;
-
+  if (error.status === 401) {
     return (
-      <AccessGate
+      <AdminGate
         icon="login"
         title="登录管理后台"
-        message={
-          accessConfigured
-            ? '输入管理密码；如果浏览器已通过 Cloudflare Access 验证，也可以刷新页面重试。'
-            : '输入管理密码以进入管理后台。'
-        }
+        message="输入管理密码以进入管理后台。"
         actions={
-          <>
-            <Link to="/" className="btn btn-secondary">
-              <ArrowLeft size={15} />
-              返回文件库
-            </Link>
-            {accessConfigured ? (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => window.location.reload()}
-              >
-                <RefreshCw size={15} />
-                使用 Cloudflare Access
-              </button>
-            ) : null}
-          </>
+          <Link to="/" className="btn btn-secondary">
+            <ArrowLeft size={15} />
+            返回文件库
+          </Link>
         }
       >
         <form className="gate-form" onSubmit={handleLogin}>
@@ -267,13 +243,13 @@ export default function AdminPage() {
             )}
           </button>
         </form>
-      </AccessGate>
+      </AdminGate>
     );
   }
 
   if (error.status === 0) {
     return (
-      <AccessGate
+      <AdminGate
         icon="error"
         title="无法连接管理接口"
         message={error.message}
@@ -297,44 +273,8 @@ export default function AdminPage() {
     );
   }
 
-  if (error.status === 401) {
-    return (
-      <AccessGate
-        icon="login"
-        title="等待 Cloudflare Access 验证"
-        message={error.message}
-        actions={
-          <>
-            <Link to="/" className="btn btn-secondary">
-              <ArrowLeft size={15} />
-              返回文件库
-            </Link>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => window.location.reload()}
-            >
-              <RefreshCw size={15} />
-              重新验证
-            </button>
-          </>
-        }
-      >
-        <div className="gate-hint">
-          <p>
-            请确认浏览器已经通过 Cloudflare Access 登录，并且你的邮箱在应用的
-            Allow 策略中。
-          </p>
-          <p>
-            如果刚刚登录过，刷新页面即可。管理 API 会再次校验 Access JWT。
-          </p>
-        </div>
-      </AccessGate>
-    );
-  }
-
   return (
-    <AccessGate
+    <AdminGate
       icon="error"
       title="无法打开管理后台"
       message={error.message}

@@ -108,7 +108,7 @@ routes.post('/login', async (c) => {
 
   await clearRateLimit(c.env.DB, rateKey);
   const admin = await issueAdminSession(c);
-  const payload: AdminSession = adminSession(c.env, admin);
+  const payload: AdminSession = adminSession(admin);
   return c.json(payload);
 });
 
@@ -139,7 +139,7 @@ function rootFolder(): AdminFolder {
 }
 
 routes.get('/session', (c) => {
-  const payload: AdminSession = adminSession(c.env, c.get('admin'));
+  const payload: AdminSession = adminSession(c.get('admin'));
   return c.json(payload);
 });
 
