@@ -22,7 +22,11 @@ import { FolderPageSkeleton } from '../components/Skeletons';
 import { UnlockCard } from '../components/UnlockCard';
 import { useSite } from '../context/SiteContext';
 import { ApiError, api, errorMessage, isApiError } from '../lib/api';
-import { formatBytes } from '../lib/format';
+import {
+  formatBytes,
+  formatCount,
+  formatCountExact,
+} from '../lib/format';
 
 export default function FolderPage() {
   const { folderId: rawFolderId } = useParams();
@@ -95,6 +99,11 @@ export default function FolderPage() {
       (sum, item) => (item.kind === 'file' ? sum + item.size : sum),
       0,
     );
+    const totalDownloads = all.reduce(
+      (sum, item) =>
+        item.kind === 'file' ? sum + item.downloadCount : sum,
+      0,
+    );
 
     return {
       allCount: all.length,
@@ -103,6 +112,7 @@ export default function FolderPage() {
       totalFolders,
       totalFiles,
       totalBytes,
+      totalDownloads,
     };
   }, [data, deferredQuery]);
 
@@ -178,6 +188,16 @@ export default function FolderPage() {
                   <span>{formatBytes(view.totalBytes)}</span>
                 </>
               ) : null}
+              {view.totalFiles > 0 ? (
+                <>
+                  <span className="meta-dot">·</span>
+                  <span
+                    title={`${formatCountExact(view.totalDownloads)} 次下载`}
+                  >
+                    {formatCount(view.totalDownloads)} 次下载
+                  </span>
+                </>
+              ) : null}
             </div>
           ) : null}
         </header>
@@ -199,6 +219,16 @@ export default function FolderPage() {
               <>
                 <span className="meta-dot">·</span>
                 <span>{formatBytes(view.totalBytes)}</span>
+              </>
+            ) : null}
+            {view.totalFiles > 0 ? (
+              <>
+                <span className="meta-dot">·</span>
+                <span
+                  title={`${formatCountExact(view.totalDownloads)} 次下载`}
+                >
+                  {formatCount(view.totalDownloads)} 次下载
+                </span>
               </>
             ) : null}
           </div>

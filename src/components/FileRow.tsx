@@ -6,6 +6,8 @@ import {
   copyText,
   downloadUrl,
   formatBytes,
+  formatCount,
+  formatCountExact,
   formatRelative,
   publicFileUrl,
 } from '../lib/format';
@@ -38,6 +40,10 @@ export function FileRow({ file }: Props) {
           <span>{formatBytes(file.size)}</span>
           <span className="meta-dot">·</span>
           <span>{formatRelative(file.updatedAt)}</span>
+          <span className="meta-dot">·</span>
+          <span title={`${formatCountExact(file.downloadCount)} 次下载`}>
+            {formatCount(file.downloadCount)} 次下载
+          </span>
         </div>
         {file.description ? (
           <p className="file-description">{file.description}</p>

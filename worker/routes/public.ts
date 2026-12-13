@@ -160,6 +160,7 @@ routes.get('/folders/:id', async (c) => {
         size: Number(row.size ?? 0),
         contentType: row.content_type ?? 'application/octet-stream',
         updatedAt: row.updated_at,
+        downloadCount: Number(row.download_count ?? 0),
       });
     }
   }
@@ -301,6 +302,7 @@ routes.get('/files/:id', async (c) => {
     size: Number(file.size ?? 0),
     contentType: file.content_type ?? 'application/octet-stream',
     updatedAt: file.updated_at,
+    downloadCount: Number(file.download_count ?? 0),
     parentId: file.parent_id,
     breadcrumbs: toBreadcrumbs(parentChain),
     viewerAdmin: isAdmin,

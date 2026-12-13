@@ -38,6 +38,7 @@ export interface FileCard {
   size: number;
   contentType: string;
   updatedAt: number;
+  downloadCount: number;
 }
 
 export type BrowseChild = FolderCard | FileCard;
@@ -75,6 +76,7 @@ export interface FileDetail {
   size: number;
   contentType: string;
   updatedAt: number;
+  downloadCount: number;
   parentId: string | null;
   breadcrumbs: Breadcrumb[];
   viewerAdmin: boolean;

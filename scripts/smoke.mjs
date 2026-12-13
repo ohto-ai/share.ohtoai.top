@@ -287,7 +287,18 @@ try {
     smallFile.id,
     1,
   );
-  log('download count ignores preview/HEAD/range/admin and counts explicit download');
+
+  const publicListing = await request(
+    `/api/folders/${publicFolder.data.folder.id}`,
+  );
+  const listedFile = publicListing.data.children.find(
+    (child) => child.kind === 'file' && child.id === smallFile.id,
+  );
+  assert.equal(listedFile.downloadCount, 1);
+
+  const publicFileDetail = await request(`/api/files/${smallFile.id}`);
+  assert.equal(publicFileDetail.data.downloadCount, 1);
+  log('download count ignores preview/HEAD/range/admin and is exposed publicly');
 
   const countFolder = await admin('/api/admin/folders', {
     method: 'POST',

@@ -21,6 +21,8 @@ import {
   categoryFor,
   copyText,
   formatBytes,
+  formatCount,
+  formatCountExact,
   formatDateTime,
   humanFileType,
   previewKindFor,
@@ -234,6 +236,10 @@ export default function FilePage() {
             <span>{formatBytes(data.size)}</span>
             <span className="meta-dot">·</span>
             <span>更新于 {formatDateTime(data.updatedAt)}</span>
+            <span className="meta-dot">·</span>
+            <span title={`${formatCountExact(data.downloadCount)} 次下载`}>
+              {formatCount(data.downloadCount)} 次下载
+            </span>
           </div>
         </div>
         <div className="file-head-actions">
@@ -276,6 +282,10 @@ export default function FilePage() {
               <div>
                 <dt>更新</dt>
                 <dd>{formatDateTime(data.updatedAt)}</dd>
+              </div>
+              <div>
+                <dt>下载</dt>
+                <dd>{formatCountExact(data.downloadCount)} 次</dd>
               </div>
               <div>
                 <dt>位置</dt>
