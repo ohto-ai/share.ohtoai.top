@@ -3,8 +3,6 @@ export interface Env {
   BUCKET: R2Bucket;
   ASSETS: Fetcher;
   SESSION_SECRET?: string;
-  /** 管理后台密码登录。生产环境通过 wrangler secret put 配置。 */
-  ADMIN_PASSWORD?: string;
   /** 仅在本地 .dev.vars 中设置为 "true"，生产环境不要配置。 */
   DEV_MODE?: string;
 

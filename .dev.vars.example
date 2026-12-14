@@ -2,11 +2,9 @@
 # 生成方式：openssl rand -base64 32
 SESSION_SECRET=replace-with-a-long-random-string
 
-# 仅本地启用开发管理身份；生产环境不要设置这一项。
+# 仅本地允许 Vite 代理与 Worker 之间的跨端口 API 请求；不参与管理鉴权。
 DEV_MODE=true
 
-# 管理后台密码登录；生产环境请设置为强密码。
-# ADMIN_PASSWORD=replace-with-a-strong-password
 # --- ohtoai SSO 本地测试 ---
 # 客户端已在 sso.ohtoai.top 注册；把真实值填进来（不要提交本文件）。
 SSO_ISSUER=https://sso.ohtoai.top

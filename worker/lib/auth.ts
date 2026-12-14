@@ -2,13 +2,8 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AdminSession } from '../../shared/types';
 import type { AdminIdentity, AppContext, Env } from '../env';
-import {
-  sha256Base64Url,
-  signPayload,
-  timingSafeEqualText,
-  verifySignedPayload,
-} from './crypto';
-import { ApiError, isDevelopmentRequest } from './http';
+import { signPayload, verifySignedPayload } from './crypto';
+import { ApiError } from './http';
 import { ssoConfigured } from './sso';
 
 const ADMIN_COOKIE = 'share_admin';
@@ -16,19 +11,9 @@ export const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface AdminCookiePayload {
   v: 1;
-  sub: 'password' | 'sso';
+  sub: 'sso';
   exp: number;
-  /** 密码登录：当前密码的指纹，修改 ADMIN_PASSWORD 后旧会话立即失效。 */
-  fp?: string;
-  /** SSO 登录：授权服务器返回的邮箱。 */
-  email?: string;
-}
-
-/**
- * 密码登录需要同时配置 ADMIN_PASSWORD 与 SESSION_SECRET。
- */
-export function passwordLoginEnabled(env: Env): boolean {
-  return Boolean(env.ADMIN_PASSWORD?.trim() && optionalSessionSecret(env));
+  email: string;
 }
 
 function secureCookie(c: Context<AppContext>): boolean {
@@ -37,13 +22,6 @@ function secureCookie(c: Context<AppContext>): boolean {
   } catch {
     return true;
   }
-}
-
-async function adminPasswordFingerprint(env: Env): Promise<string> {
-  const secret = optionalSessionSecret(env);
-  const password = env.ADMIN_PASSWORD?.trim();
-  if (!secret || !password) return '';
-  return sha256Base64Url(`${secret}:admin-password:${password}`);
 }
 
 async function readAdminCookie(
@@ -59,46 +37,17 @@ async function readAdminCookie(
     token,
     secret,
   );
-  if (!payload || payload.v !== 1) return null;
-
-  if (payload.sub === 'sso') {
-    if (typeof payload.email !== 'string' || !payload.email) return null;
-    return { email: payload.email, dev: false };
-  }
-
-  if (payload.sub !== 'password' || typeof payload.fp !== 'string') {
-    return null;
-  }
-  if (!passwordLoginEnabled(c.env)) return null;
-
-  const fingerprint = await adminPasswordFingerprint(c.env);
   if (
-    !fingerprint ||
-    !(await timingSafeEqualText(payload.fp, fingerprint))
+    !payload ||
+    payload.v !== 1 ||
+    payload.sub !== 'sso' ||
+    typeof payload.email !== 'string' ||
+    !payload.email
   ) {
     return null;
   }
 
-  return { email: '密码登录', dev: false };
-}
-
-export async function issueAdminSession(
-  c: Context<AppContext>,
-): Promise<AdminIdentity> {
-  const secret = getSessionSecret(c.env);
-  const fingerprint = await adminPasswordFingerprint(c.env);
-  if (!fingerprint) {
-    throw new ApiError(403, '管理密码登录未启用', 'PASSWORD_LOGIN_DISABLED');
-  }
-
-  const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS;
-  const token = await signPayload<AdminCookiePayload>(
-    { v: 1, sub: 'password', exp: expiresAt, fp: fingerprint },
-    secret,
-  );
-  setAdminCookie(c, token);
-
-  return { email: '密码登录', dev: false };
+  return { email: payload.email, dev: false };
 }
 
 /** SSO 只负责证明身份；登录成功后仍使用本应用自己的签名会话 Cookie。 */
@@ -113,11 +62,6 @@ export async function issueSsoAdminSession(
     { v: 1, sub: 'sso', exp: expiresAt, email },
     secret,
   );
-  setAdminCookie(c, token);
-  return { email, dev: false };
-}
-
-function setAdminCookie(c: Context<AppContext>, token: string): void {
   setCookie(c, ADMIN_COOKIE, token, {
     httpOnly: true,
     secure: secureCookie(c),
@@ -125,20 +69,11 @@ function setAdminCookie(c: Context<AppContext>, token: string): void {
     path: '/',
     maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
   });
+  return { email, dev: false };
 }
 
 export function clearAdminSession(c: Context<AppContext>): void {
   deleteCookie(c, ADMIN_COOKIE, { path: '/' });
-}
-
-export async function verifyAdminPassword(
-  env: Env,
-  password: string,
-): Promise<boolean> {
-  const expected = env.ADMIN_PASSWORD?.trim();
-  const candidate = password.trim();
-  if (!expected || !candidate) return false;
-  return timingSafeEqualText(expected, candidate);
 }
 
 export async function resolveAdmin(
@@ -147,29 +82,18 @@ export async function resolveAdmin(
   const existingAdmin = await readAdminCookie(c);
   if (existingAdmin) return existingAdmin;
 
-  if (isDevelopmentRequest(c)) {
-    return { email: 'dev@localhost', dev: true };
-  }
-
-  if (passwordLoginEnabled(c.env) || ssoConfigured(c.env)) {
-    throw new ApiError(
-      401,
-      '请使用 ohtoai SSO 或管理密码登录',
-      'UNAUTHORIZED',
-    );
+  if (ssoConfigured(c.env)) {
+    throw new ApiError(401, '请使用 ohtoai SSO 登录', 'UNAUTHORIZED');
   }
 
   throw new ApiError(
     503,
-    '管理登录尚未配置：请设置 ADMIN_PASSWORD，或配置 ohtoai SSO',
+    '管理登录尚未配置：请配置 ohtoai SSO',
     'ADMIN_AUTH_NOT_CONFIGURED',
   );
 }
 
-/**
- * 公开页面上的“管理员预览”身份：只接受密码登录会话，
- * 本地开发不会因为 dev 模式而改变访客视角。
- */
+/** 公开页面上的“管理员预览”身份，只接受 SSO 登录会话。 */
 export async function getOptionalAdmin(
   c: Context<AppContext>,
 ): Promise<AdminIdentity | null> {

@@ -121,13 +121,6 @@ export const api = {
       return request('/api/admin/session');
     },
 
-    login(password: string): Promise<AdminSession> {
-      return request('/api/admin/login', {
-        method: 'POST',
-        body: JSON.stringify({ password }),
-      });
-    },
-
     logout(): Promise<{ ok: true }> {
       return request('/api/admin/logout', { method: 'POST' });
     },

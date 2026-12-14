@@ -17,11 +17,8 @@ import {
   adminSession,
   clearAdminSession,
   getSessionSecret,
-  issueAdminSession,
   issueSsoAdminSession,
-  passwordLoginEnabled,
   requireAdmin,
-  verifyAdminPassword,
 } from '../lib/auth';
 import { detectContentType } from '../lib/content-types';
 import { hashPassword, randomId } from '../lib/crypto';
@@ -45,7 +42,6 @@ import {
 } from '../lib/db';
 import {
   ApiError,
-  getClientIp,
   parseNodeId,
   parseVisibility,
   readJson,
@@ -53,11 +49,6 @@ import {
   sanitizeName,
   validatePassword,
 } from '../lib/http';
-import {
-  clearRateLimit,
-  consumeRateLimit,
-  hashClientIp,
-} from '../lib/security';
 import { toBreadcrumbs } from '../lib/grants';
 import {
   beginSsoLogin,
@@ -75,49 +66,7 @@ import {
 
 const routes = new Hono<AppContext>();
 
-const LOGIN_RATE_LIMIT = 10;
-const LOGIN_RATE_WINDOW_MS = 10 * 60 * 1000;
-
-// 登录与退出不需要管理员身份，必须注册在 requireAdmin 之前。
-routes.post('/login', async (c) => {
-  if (!passwordLoginEnabled(c.env)) {
-    throw new ApiError(403, '管理密码登录未启用', 'PASSWORD_LOGIN_DISABLED');
-  }
-
-  const secret = getSessionSecret(c.env);
-  const body = await readJson(c, 4 * 1024);
-  if (typeof body.password !== 'string' || !body.password.trim()) {
-    throw new ApiError(400, '请输入管理密码', 'BAD_PASSWORD');
-  }
-  if (Array.from(body.password).length > 256) {
-    throw new ApiError(400, '密码过长', 'BAD_PASSWORD');
-  }
-
-  const ipHash = await hashClientIp(getClientIp(c), secret);
-  const rateKey = `admin-login:ip:${ipHash}`;
-  const limit = await consumeRateLimit(
-    c.env.DB,
-    rateKey,
-    LOGIN_RATE_LIMIT,
-    LOGIN_RATE_WINDOW_MS,
-  );
-  if (limit.limited) {
-    throw new ApiError(429, '尝试次数过多，请稍后再试', 'RATE_LIMITED', {
-      retryAfter: limit.retryAfter,
-    });
-  }
-
-  const valid = await verifyAdminPassword(c.env, body.password);
-  if (!valid) {
-    throw new ApiError(401, '管理密码错误', 'BAD_PASSWORD');
-  }
-
-  await clearRateLimit(c.env.DB, rateKey);
-  const admin = await issueAdminSession(c);
-  const payload: AdminSession = adminSession(admin);
-  return c.json(payload);
-});
-
+// 退出不需要管理员身份，必须注册在 requireAdmin 之前。
 routes.post('/logout', (c) => {
   clearAdminSession(c);
   return c.json({ ok: true });

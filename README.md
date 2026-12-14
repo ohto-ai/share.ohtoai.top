@@ -1,3 +1,5 @@
+> **管理端认证已更新：现在只支持 ohtoai SSO，管理密码入口已移除。** 本文中涉及 ADMIN_PASSWORD / 管理密码的旧段落仅作历史说明。
+
 # share.ohtoai.top
 
 一个基于 **Cloudflare Workers + R2 + D1** 的 serverless 个人文件发布站。
@@ -213,7 +215,7 @@ npm run deploy
 
 ## ohtoai SSO 管理登录
 
-管理后台同时支持原来的管理密码和 `https://sso.ohtoai.top` 单点登录。SSO 只用于证明身份，登录成功后仍签发本站自己的 `share_admin` 会话 Cookie（7 天）；密码登录保留为回退方式。
+管理后台只支持 `https://sso.ohtoai.top` 单点登录。SSO 只用于证明身份，登录成功后签发本站自己的 `share_admin` 会话 Cookie（7 天）；管理密码入口已移除。
 
 - 生产客户端：`share`
 - 生产回调：`https://share.ohtoai.top/api/admin/sso/callback`
@@ -235,7 +237,7 @@ npm run dev:api
 # 打开 http://127.0.0.1:8797/admin
 ```
 
-当前工作区的 `.dev.vars` 已填好本地 SSO 配置（gitignored）；新克隆请按 `.dev.vars.example` 填写。点“使用 ohtoai SSO 登录”，用生产 SSO 账户完成登录后会回到管理后台；密码登录仍然可用。退出管理端只清除本站会话，不退出全局 SSO。
+当前工作区的 `.dev.vars` 已填好本地 SSO 配置（gitignored）；新克隆请按 `.dev.vars.example` 填写。点“使用 ohtoai SSO 登录”，用生产 SSO 账户完成登录后会回到管理后台。退出管理端只清除本站会话，不退出全局 SSO。
 
 ## 管理后台
 
