@@ -215,7 +215,7 @@ npm run deploy
 
 ## ohtoai SSO 管理登录
 
-管理后台只支持 `https://sso.ohtoai.top` 单点登录。SSO 只用于证明身份，登录成功后签发本站自己的 `share_admin` 会话 Cookie（7 天）；管理密码入口已移除。
+管理后台只支持 `https://sso.ohtoai.top` 单点登录。SSO 只用于证明身份，登录成功后签发本站自己的 `share_admin` Cookie，到期时间与 SSO 会话一致；管理密码入口已移除。
 
 - 生产客户端：`share`
 - 生产回调：`https://share.ohtoai.top/api/admin/sso/callback`

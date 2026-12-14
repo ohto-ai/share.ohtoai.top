@@ -29,6 +29,8 @@ export type SsoCallbackResult =
       ok: true;
       user: SsoUser;
       returnTo: string;
+      /** Absolute SSO browser-session expiry (epoch seconds). */
+      sessionExpiresAt: number;
       /** Set-Cookie headers that clear the temporary OAuth state cookie. */
       setCookies: string[];
     }
@@ -253,9 +255,17 @@ export async function finishSsoLogin(
       email?: string;
       name?: string;
       scope?: string;
+      sso_session_exp?: number;
     };
     if (!identity.active || typeof identity.sub !== 'string') {
       return failure('invalid_token', '访问令牌无效。');
+    }
+    const now = Math.floor(Date.now() / 1000);
+    if (
+      typeof identity.sso_session_exp !== 'number' ||
+      identity.sso_session_exp <= now
+    ) {
+      return failure('invalid_token', 'SSO 会话有效期无效。');
     }
     return {
       ok: true,
@@ -266,6 +276,7 @@ export async function finishSsoLogin(
         scope: identity.scope || '',
       },
       returnTo: payload.returnTo,
+      sessionExpiresAt: identity.sso_session_exp,
       setCookies: [clearCookie],
     };
   } catch {

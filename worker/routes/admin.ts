@@ -98,7 +98,7 @@ routes.get('/sso/callback', async (c) => {
     return response;
   }
 
-  await issueSsoAdminSession(c, result.user);
+  await issueSsoAdminSession(c, result.user, result.sessionExpiresAt);
   const response = c.redirect(result.returnTo || '/admin', 303);
   for (const cookie of result.setCookies) {
     response.headers.append('Set-Cookie', cookie);

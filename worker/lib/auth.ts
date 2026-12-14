@@ -7,7 +7,6 @@ import { ApiError } from './http';
 import { ssoConfigured } from './sso';
 
 const ADMIN_COOKIE = 'share_admin';
-export const ADMIN_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface AdminCookiePayload {
   v: 1;
@@ -54,10 +53,12 @@ async function readAdminCookie(
 export async function issueSsoAdminSession(
   c: Context<AppContext>,
   user: { sub: string; email?: string; name?: string },
+  sessionExpiresAt: number,
 ): Promise<AdminIdentity> {
   const secret = getSessionSecret(c.env);
   const email = user.email?.trim() || user.sub;
-  const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS;
+  const now = Date.now();
+  const expiresAt = sessionExpiresAt * 1000;
   const token = await signPayload<AdminCookiePayload>(
     { v: 1, sub: 'sso', exp: expiresAt, email },
     secret,
@@ -67,7 +68,7 @@ export async function issueSsoAdminSession(
     secure: secureCookie(c),
     sameSite: 'Lax',
     path: '/',
-    maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
+    maxAge: Math.max(60, Math.floor((expiresAt - now) / 1000)),
   });
   return { email, dev: false };
 }
