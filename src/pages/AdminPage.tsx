@@ -61,6 +61,10 @@ export default function AdminPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordError, setPasswordError] = useState('');
+  const [ssoError] = useState(() => {
+    const error = new URLSearchParams(window.location.search).get('sso_error');
+    return error ? `SSO 登录失败：${error}` : '';
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -182,7 +186,7 @@ export default function AdminPage() {
       <AdminGate
         icon="login"
         title="登录管理后台"
-        message="输入管理密码以进入管理后台。"
+        message="使用 ohtoai 统一身份登录，或输入管理密码。"
         actions={
           <Link to="/" className="btn btn-secondary">
             <ArrowLeft size={15} />
@@ -190,6 +194,24 @@ export default function AdminPage() {
           </Link>
         }
       >
+        {ssoError ? (
+          <div className="form-error" role="alert">
+            {ssoError}
+          </div>
+        ) : null}
+        <a
+          className="btn btn-primary btn-block"
+          href="/api/admin/sso/login?return_to=%2Fadmin"
+        >
+          <ShieldCheck size={16} />
+          使用 ohtoai SSO 登录
+        </a>
+        <p
+          className="gate-note"
+          style={{ textAlign: 'center', margin: '16px 0 2px' }}
+        >
+          或使用管理密码
+        </p>
         <form className="gate-form" onSubmit={handleLogin}>
           <label className="field-label" htmlFor="admin-password">
             管理密码

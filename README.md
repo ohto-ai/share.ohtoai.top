@@ -210,6 +210,33 @@ npm run deploy
 
 这样因取消或断网遗留的分片会被自动清理。R2 桶不需要开启 Public Access，也不需要配置 CORS。
 
+
+## ohtoai SSO 管理登录
+
+管理后台同时支持原来的管理密码和 `https://sso.ohtoai.top` 单点登录。SSO 只用于证明身份，登录成功后仍签发本站自己的 `share_admin` 会话 Cookie（7 天）；密码登录保留为回退方式。
+
+- 生产客户端：`share`
+- 生产回调：`https://share.ohtoai.top/api/admin/sso/callback`
+- Worker 配置中已包含 `SSO_AUTH` Service Binding（指向 `sso-auth`）和 `SSO_ISSUER` / `SSO_CLIENT_ID` / `SSO_REDIRECT_URI`。
+- 部署前需要设置三个 Secret（值在注册客户端时生成，不要提交到仓库）：
+
+```bash
+# 在本仓库根目录
+npx wrangler secret put SSO_CLIENT_SECRET
+npx wrangler secret put SSO_INTERNAL_SECRET   # 与 sso-auth 的 INTERNAL_SECRET 相同
+npx wrangler secret put SSO_STATE_SECRET      # 至少 16 字符的随机值
+```
+
+本地测试使用生产 issuer + 已注册的 `127.0.0.1:8797` 回调：
+
+```bash
+npm run build
+npm run dev:api
+# 打开 http://127.0.0.1:8797/admin
+```
+
+当前工作区的 `.dev.vars` 已填好本地 SSO 配置（gitignored）；新克隆请按 `.dev.vars.example` 填写。点“使用 ohtoai SSO 登录”，用生产 SSO 账户完成登录后会回到管理后台；密码登录仍然可用。退出管理端只清除本站会话，不退出全局 SSO。
+
 ## 管理后台
 
 - **入口**：`/admin`，使用管理密码登录；登录状态保持 7 天，可在侧边栏退出。

@@ -7,3 +7,12 @@ DEV_MODE=true
 
 # 管理后台密码登录；生产环境请设置为强密码。
 # ADMIN_PASSWORD=replace-with-a-strong-password
+# --- ohtoai SSO 本地测试 ---
+# 客户端已在 sso.ohtoai.top 注册；把真实值填进来（不要提交本文件）。
+SSO_ISSUER=https://sso.ohtoai.top
+SSO_CLIENT_ID=share
+SSO_CLIENT_SECRET=
+SSO_REDIRECT_URI=http://127.0.0.1:8797/api/admin/sso/callback
+SSO_INTERNAL_SECRET=
+SSO_STATE_SECRET=
+SSO_ALLOW_PUBLIC_FALLBACK=true

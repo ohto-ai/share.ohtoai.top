@@ -18,6 +18,7 @@ import {
   clearAdminSession,
   getSessionSecret,
   issueAdminSession,
+  issueSsoAdminSession,
   passwordLoginEnabled,
   requireAdmin,
   verifyAdminPassword,
@@ -58,6 +59,11 @@ import {
   hashClientIp,
 } from '../lib/security';
 import { toBreadcrumbs } from '../lib/grants';
+import {
+  beginSsoLogin,
+  finishSsoLogin,
+  ssoConfigured,
+} from '../lib/sso';
 import {
   buildMultipartPlan,
   MAX_FILE_SIZE,
@@ -115,6 +121,40 @@ routes.post('/login', async (c) => {
 routes.post('/logout', (c) => {
   clearAdminSession(c);
   return c.json({ ok: true });
+});
+
+// ohtoai SSO 登录：只负责证明身份，成功后签发本应用自己的管理会话 Cookie。
+routes.get('/sso/login', async (c) => {
+  if (!ssoConfigured(c.env)) {
+    return c.redirect('/admin?sso_error=sso_not_configured', 302);
+  }
+  const returnTo = c.req.query('return_to') || '/admin';
+  return beginSsoLogin(c.env, c.req.raw, returnTo, '/admin');
+});
+
+routes.get('/sso/callback', async (c) => {
+  if (!ssoConfigured(c.env)) {
+    return c.redirect('/admin?sso_error=sso_not_configured', 302);
+  }
+
+  const result = await finishSsoLogin(c.env, c.req.raw);
+  if (!result.ok) {
+    const response = c.redirect(
+      `/admin?sso_error=${encodeURIComponent(result.error)}`,
+      302,
+    );
+    for (const cookie of result.setCookies) {
+      response.headers.append('Set-Cookie', cookie);
+    }
+    return response;
+  }
+
+  await issueSsoAdminSession(c, result.user);
+  const response = c.redirect(result.returnTo || '/admin', 303);
+  for (const cookie of result.setCookies) {
+    response.headers.append('Set-Cookie', cookie);
+  }
+  return response;
 });
 
 routes.use('*', requireAdmin);

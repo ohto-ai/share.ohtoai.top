@@ -1,6 +1,6 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "share-ohtoai-top",
+	"name": "share",
 	"main": "worker/index.ts",
 	"compatibility_date": "2025-11-01",
 	"observability": {
@@ -23,6 +23,17 @@
 			"/api/*"
 		]
 	},
+	"vars": {
+		"SSO_ISSUER": "https://sso.ohtoai.top",
+		"SSO_CLIENT_ID": "share",
+		"SSO_REDIRECT_URI": "https://share.ohtoai.top/api/admin/sso/callback"
+	},
+	"services": [
+		{
+			"binding": "SSO_AUTH",
+			"service": "sso-auth"
+		}
+	],
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",
