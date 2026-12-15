@@ -9,9 +9,13 @@ const MAX_PART_SIZE = 64 * MIB;
 const MAX_PARTS = 10_000;
 
 export type UploadMode = 'single' | 'multipart';
+export type UploadTokenScope = 'admin' | 'upload-key';
 
 export interface UploadTokenPayload {
   exp: number;
+  scope: UploadTokenScope;
+  /** scope 为 upload-key 时对应的上传密钥 ID。 */
+  keyId?: string;
   mode: UploadMode;
   fileId: string;
   key: string;
@@ -57,6 +61,7 @@ export async function verifyUploadToken(
   const payload = await verifySignedPayload<UploadTokenPayload>(token, secret);
   if (
     !payload ||
+    (payload.scope !== 'admin' && payload.scope !== 'upload-key') ||
     (payload.mode !== 'single' && payload.mode !== 'multipart') ||
     typeof payload.fileId !== 'string' ||
     typeof payload.key !== 'string' ||
@@ -67,4 +72,14 @@ export async function verifyUploadToken(
     return null;
   }
   return payload;
+}
+
+export function hasValidUploadKeyFields(payload: UploadTokenPayload): boolean {
+  return (
+    payload.key === `files/${payload.fileId}` &&
+    payload.name.length > 0 &&
+    payload.name.length <= 120 &&
+    Number.isSafeInteger(payload.size) &&
+    payload.size >= 0
+  );
 }

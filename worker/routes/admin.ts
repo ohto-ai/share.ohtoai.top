@@ -2,14 +2,23 @@ import { Hono, type Context } from 'hono';
 import type {
   AdminBrowseResponse,
   AdminChild,
+  AdminDirectLink,
   AdminFileCard,
   AdminFolder,
   AdminSession,
   AdminTreeResponse,
+  AdminUploadKey,
+  CreateDirectLinkResponse,
+  CreateUploadKeyResponse,
+  DeleteDirectLinkResponse,
   DeleteNodeResponse,
+  DeleteUploadKeyResponse,
+  DirectLinkListResponse,
   MoveNodeResponse,
   SiteSettings,
   UploadInitResponse,
+  UploadKeyListResponse,
+  UploadKeyMode,
   UploadedFileResponse,
 } from '../../shared/types';
 import type { AppContext } from '../env';
@@ -21,7 +30,11 @@ import {
   requireAdmin,
 } from '../lib/auth';
 import { detectContentType } from '../lib/content-types';
-import { hashPassword, randomId } from '../lib/crypto';
+import {
+  hashPassword,
+  randomId,
+  randomToken,
+} from '../lib/crypto';
 import {
   deleteSubtree,
   ensureParentFolder,
@@ -41,6 +54,11 @@ import {
   touchParent,
 } from '../lib/db';
 import {
+  isValidHash,
+  normalizeHash,
+  type HashAlgorithm,
+} from '../lib/hashes';
+import {
   ApiError,
   parseNodeId,
   parseVisibility,
@@ -56,7 +74,20 @@ import {
   ssoConfigured,
 } from '../lib/sso';
 import {
+  generateUploadKeySecret,
+  getUploadKeyById,
+  hashUploadKey,
+  MAX_UPLOAD_KEY_FILES,
+  MAX_UPLOAD_KEY_TOTAL_SIZE,
+  MAX_UPLOAD_KEY_TTL_MS,
+  resolveFolderTarget,
+  toAdminUploadKey,
+  uploadKeyPath,
+  type UploadKeyRow,
+} from '../lib/upload-keys';
+import {
   buildMultipartPlan,
+  hasValidUploadKeyFields,
   MAX_FILE_SIZE,
   SINGLE_UPLOAD_LIMIT,
   signUploadToken,
@@ -300,6 +331,348 @@ routes.patch('/files/:id', async (c) => {
   return c.json({ file: toAdminFileCard(updated) });
 });
 
+interface DirectLinkRow {
+  id: string;
+  token: string;
+  node_id: string;
+  created_at: number;
+  expires_at: number | null;
+  download_count: number;
+}
+
+const MAX_DIRECT_LINK_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000;
+
+function toAdminDirectLink(row: DirectLinkRow): AdminDirectLink {
+  return {
+    id: row.id,
+    nodeId: row.node_id,
+    token: row.token,
+    path: `/d/${row.token}`,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+    downloadCount: Number(row.download_count ?? 0),
+    expired: row.expires_at !== null && row.expires_at <= Date.now(),
+  };
+}
+
+routes.get('/files/:id/direct-links', async (c) => {
+  const id = parseNodeId(c.req.param('id'));
+  const file = await getNode(c.env.DB, id);
+  if (!file || file.kind !== 'file') {
+    throw new ApiError(404, '文件不存在', 'NOT_FOUND');
+  }
+
+  const result = await c.env.DB.prepare(
+    'SELECT * FROM direct_links WHERE node_id = ? ORDER BY created_at DESC',
+  )
+    .bind(id)
+    .all<DirectLinkRow>();
+
+  const payload: DirectLinkListResponse = {
+    links: result.results.map(toAdminDirectLink),
+  };
+  return c.json(payload);
+});
+
+routes.post('/files/:id/direct-links', async (c) => {
+  const id = parseNodeId(c.req.param('id'));
+  const file = await getNode(c.env.DB, id);
+  if (!file || file.kind !== 'file') {
+    throw new ApiError(404, '文件不存在', 'NOT_FOUND');
+  }
+
+  const body = await readJson(c, 4 * 1024);
+  const now = Date.now();
+  let expiresAt: number | null = null;
+  if (
+    hasOwn(body, 'expiresAt') &&
+    body.expiresAt !== null &&
+    body.expiresAt !== undefined
+  ) {
+    const value = Number(body.expiresAt);
+    if (!Number.isSafeInteger(value) || value <= now) {
+      throw new ApiError(400, '有效期必须晚于当前时间', 'BAD_EXPIRY');
+    }
+    if (value > now + MAX_DIRECT_LINK_TTL_MS) {
+      throw new ApiError(400, '直链有效期不能超过 10 年', 'BAD_EXPIRY');
+    }
+    expiresAt = value;
+  }
+
+  const row: DirectLinkRow = {
+    id: randomId(),
+    token: randomToken(18),
+    node_id: id,
+    created_at: now,
+    expires_at: expiresAt,
+    download_count: 0,
+  };
+
+  await c.env.DB.prepare(
+    `INSERT INTO direct_links (id, token, node_id, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      row.id,
+      row.token,
+      row.node_id,
+      row.created_at,
+      row.expires_at,
+    )
+    .run();
+
+  const payload: CreateDirectLinkResponse = {
+    link: toAdminDirectLink(row),
+  };
+  return c.json(payload);
+});
+
+routes.delete('/direct-links/:id', async (c) => {
+  const id = parseNodeId(c.req.param('id'));
+  const result = await c.env.DB.prepare(
+    'DELETE FROM direct_links WHERE id = ?',
+  )
+    .bind(id)
+    .run();
+  if (!result.meta.changes) {
+    throw new ApiError(404, '直链不存在', 'NOT_FOUND');
+  }
+  const payload: DeleteDirectLinkResponse = { ok: true };
+  return c.json(payload);
+});
+
+function parseUploadKeyName(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new ApiError(400, '密钥名称不能为空', 'BAD_UPLOAD_KEY');
+  }
+  const name = value.trim();
+  if (
+    name.length < 1 ||
+    name.length > 80 ||
+    /[\u0000-\u001f\u007f]/.test(name)
+  ) {
+    throw new ApiError(
+      400,
+      '密钥名称长度需在 1 到 80 个字符之间',
+      'BAD_UPLOAD_KEY',
+    );
+  }
+  return name;
+}
+
+function parseOptionalHashValue(
+  value: unknown,
+  algorithm: HashAlgorithm,
+): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') {
+    throw new ApiError(
+      400,
+      `${algorithm.toUpperCase()} 格式不正确`,
+      'BAD_HASH',
+    );
+  }
+  const normalized = normalizeHash(value);
+  if (!normalized) return null;
+  if (!isValidHash(normalized, algorithm)) {
+    const length = algorithm === 'md5' ? 32 : algorithm === 'sha1' ? 40 : 64;
+    throw new ApiError(
+      400,
+      `${algorithm.toUpperCase()} 必须是 ${length} 位十六进制字符串`,
+      'BAD_HASH',
+    );
+  }
+  return normalized;
+}
+
+function parseOptionalInteger(
+  value: unknown,
+  label: string,
+  min: number,
+  max: number,
+): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  if (!Number.isSafeInteger(num) || num < min || num > max) {
+    throw new ApiError(400, `${label}不合法`, 'BAD_UPLOAD_KEY');
+  }
+  return num;
+}
+
+function parseAllowedExtensionsInput(value: unknown): string[] | null {
+  if (value === null || value === undefined) return null;
+  if (!Array.isArray(value)) {
+    throw new ApiError(400, '允许的后缀格式不正确', 'BAD_UPLOAD_KEY');
+  }
+  const set = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== 'string') {
+      throw new ApiError(400, '允许的后缀格式不正确', 'BAD_UPLOAD_KEY');
+    }
+    let extension = raw.trim().toLowerCase();
+    if (extension.startsWith('.')) extension = extension.slice(1);
+    if (!extension) continue;
+    if (!/^[a-z0-9][a-z0-9_+-]{0,19}$/.test(extension)) {
+      throw new ApiError(
+        400,
+        `后缀「${raw}」不合法`,
+        'BAD_UPLOAD_KEY',
+      );
+    }
+    set.add(extension);
+    if (set.size > 100) {
+      throw new ApiError(400, '允许的后缀不能超过 100 个', 'BAD_UPLOAD_KEY');
+    }
+  }
+  return set.size > 0 ? [...set] : null;
+}
+
+routes.get('/upload-keys', async (c) => {
+  const result = await c.env.DB.prepare(
+    'SELECT * FROM upload_keys ORDER BY created_at DESC',
+  ).all<UploadKeyRow>();
+
+  const targetPaths = new Map<string | null, string>();
+  const keys: AdminUploadKey[] = [];
+  for (const row of result.results) {
+    let targetPath = targetPaths.get(row.parent_id);
+    if (targetPath === undefined) {
+      targetPath = (await resolveFolderTarget(c.env.DB, row.parent_id)).path;
+      targetPaths.set(row.parent_id, targetPath);
+    }
+    keys.push(toAdminUploadKey(row, targetPath));
+  }
+
+  const payload: UploadKeyListResponse = { keys };
+  return c.json(payload);
+});
+
+routes.post('/upload-keys', async (c) => {
+  const body = await readJson(c, 16 * 1024);
+  const name = parseUploadKeyName(body.name);
+  const parent = await ensureParentFolder(c.env.DB, body.parentId);
+
+  if (body.mode !== 'single' && body.mode !== 'multi') {
+    throw new ApiError(400, '上传密钥类型不合法', 'BAD_UPLOAD_KEY');
+  }
+  const mode: UploadKeyMode = body.mode;
+
+  const now = Date.now();
+  const expiresAt = Number(body.expiresAt);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= now) {
+    throw new ApiError(400, '有效期必须晚于当前时间', 'BAD_EXPIRY');
+  }
+  if (expiresAt > now + MAX_UPLOAD_KEY_TTL_MS) {
+    throw new ApiError(400, '有效期不能超过 366 天', 'BAD_EXPIRY');
+  }
+
+  let fileName: string | null = null;
+  let size: number | null = null;
+  let md5: string | null = null;
+  let sha1: string | null = null;
+  let sha256: string | null = null;
+  let maxFiles: number | null = null;
+  let maxTotalSize: number | null = null;
+  let allowedExtensions: string[] | null = null;
+  let allowSubfolders = false;
+
+  if (mode === 'single') {
+    if (
+      body.fileName !== undefined &&
+      body.fileName !== null &&
+      body.fileName !== ''
+    ) {
+      fileName = sanitizeName(body.fileName);
+    }
+    size = parseOptionalInteger(body.size, '文件大小', 0, MAX_FILE_SIZE);
+    md5 = parseOptionalHashValue(body.md5, 'md5');
+    sha1 = parseOptionalHashValue(body.sha1, 'sha1');
+    sha256 = parseOptionalHashValue(body.sha256, 'sha256');
+  } else {
+    maxFiles = parseOptionalInteger(
+      body.maxFiles,
+      '最大文件数',
+      1,
+      MAX_UPLOAD_KEY_FILES,
+    );
+    maxTotalSize = parseOptionalInteger(
+      body.maxTotalSize,
+      '总大小上限',
+      1,
+      MAX_UPLOAD_KEY_TOTAL_SIZE,
+    );
+    allowedExtensions = parseAllowedExtensionsInput(body.allowedExtensions);
+    if (hasOwn(body, 'allowSubfolders')) {
+      if (typeof body.allowSubfolders !== 'boolean') {
+        throw new ApiError(
+          400,
+          '是否允许创建子文件夹设置不合法',
+          'BAD_UPLOAD_KEY',
+        );
+      }
+      allowSubfolders = body.allowSubfolders;
+    }
+  }
+
+  const id = randomId();
+  const secret = generateUploadKeySecret();
+  const keyHash = await hashUploadKey(secret);
+  const createdAt = Date.now();
+
+  await c.env.DB.prepare(
+    `INSERT INTO upload_keys (
+       id, key_hash, name, parent_id, mode, expires_at, created_at,
+       file_name, size, md5, sha1, sha256,
+       max_files, max_total_size, allowed_extensions, allow_subfolders
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      id,
+      keyHash,
+      name,
+      parent?.id ?? null,
+      mode,
+      expiresAt,
+      createdAt,
+      fileName,
+      size,
+      md5,
+      sha1,
+      sha256,
+      maxFiles,
+      maxTotalSize,
+      allowedExtensions ? JSON.stringify(allowedExtensions) : null,
+      allowSubfolders ? 1 : 0,
+    )
+    .run();
+
+  const row = await getUploadKeyById(c.env.DB, id);
+  if (!row) {
+    throw new ApiError(500, '创建上传密钥失败', 'DB_ERROR');
+  }
+  const target = await resolveFolderTarget(c.env.DB, row.parent_id);
+  const payload: CreateUploadKeyResponse = {
+    uploadKey: toAdminUploadKey(row, target.path),
+    secret,
+    path: uploadKeyPath(secret),
+  };
+  return c.json(payload);
+});
+
+routes.delete('/upload-keys/:id', async (c) => {
+  const id = parseNodeId(c.req.param('id'));
+  const result = await c.env.DB.prepare(
+    'DELETE FROM upload_keys WHERE id = ?',
+  )
+    .bind(id)
+    .run();
+  if (!result.meta.changes) {
+    throw new ApiError(404, '上传密钥不存在', 'NOT_FOUND');
+  }
+  const payload: DeleteUploadKeyResponse = { ok: true };
+  return c.json(payload);
+});
+
 routes.post('/nodes/:id/move', async (c) => {
   const id = parseNodeId(c.req.param('id'));
   const node = await getNode(c.env.DB, id);
@@ -411,6 +784,9 @@ routes.delete('/nodes/:id', async (c) => {
     if (node.object_key) {
       await c.env.BUCKET.delete(node.object_key);
     }
+    await c.env.DB.prepare('DELETE FROM direct_links WHERE node_id = ?')
+      .bind(id)
+      .run();
     await c.env.DB.prepare('DELETE FROM nodes WHERE id = ?').bind(id).run();
     await touchParent(c.env.DB, node.parent_id);
     const payload: DeleteNodeResponse = {
@@ -429,6 +805,25 @@ routes.delete('/nodes/:id', async (c) => {
   for (let index = 0; index < keys.length; index += 500) {
     await c.env.BUCKET.delete(keys.slice(index, index + 500));
   }
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `WITH RECURSIVE sub(id) AS (
+        SELECT id FROM nodes WHERE id = ?
+        UNION ALL
+        SELECT n.id FROM nodes n JOIN sub ON n.parent_id = sub.id
+      )
+      DELETE FROM direct_links WHERE node_id IN (SELECT id FROM sub)`,
+    ).bind(id),
+    c.env.DB.prepare(
+      `WITH RECURSIVE sub(id) AS (
+        SELECT id FROM nodes WHERE id = ?
+        UNION ALL
+        SELECT n.id FROM nodes n JOIN sub ON n.parent_id = sub.id
+      )
+      DELETE FROM upload_keys WHERE parent_id IN (SELECT id FROM sub)`,
+    ).bind(id),
+  ]);
 
   await deleteSubtree(c.env.DB, id);
   await touchParent(c.env.DB, node.parent_id);
@@ -502,12 +897,7 @@ routes.patch('/settings', async (c) => {
 });
 
 function validUploadKey(payload: UploadTokenPayload): boolean {
-  return (
-    payload.key === `files/${payload.fileId}` &&
-    payload.name.length > 0 &&
-    payload.name.length <= 120 &&
-    payload.size >= 0
-  );
+  return payload.scope === 'admin' && hasValidUploadKeyFields(payload);
 }
 
 async function assertParentAvailable(
@@ -604,6 +994,7 @@ routes.post('/uploads', async (c) => {
     const token = await signUploadToken(
       {
         exp: Date.now() + 2 * 60 * 60 * 1000,
+        scope: 'admin',
         mode: 'single',
         fileId,
         key,
@@ -637,6 +1028,7 @@ routes.post('/uploads', async (c) => {
   const token = await signUploadToken(
     {
       exp: Date.now() + 24 * 60 * 60 * 1000,
+      scope: 'admin',
       mode: 'multipart',
       fileId,
       key,

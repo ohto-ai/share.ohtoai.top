@@ -1,7 +1,10 @@
 import type {
   AdminFileCard,
+  PublicUploadedFile,
+  PublicUploadedFileResponse,
   UploadedFileResponse,
   UploadedPart,
+  UploadInitResponse,
 } from '../../shared/types';
 import { ApiError, api, isApiError } from './api';
 
@@ -56,7 +59,7 @@ function sendXhr<T>(url: string, options: XhrOptions): Promise<T> {
           reject(
             new ApiError(
               0,
-              '服务器返回了空响应，Access 会话可能已过期',
+              '服务器返回了空响应，登录会话可能已过期',
               'BAD_RESPONSE',
             ),
           );
@@ -84,7 +87,7 @@ function sendXhr<T>(url: string, options: XhrOptions): Promise<T> {
       reject(
         new ApiError(
           0,
-          '网络错误，上传失败。若刚离开页面较久，请刷新后重新登录 Access',
+          '网络错误，上传失败，请检查连接后重试',
           'NETWORK_ERROR',
         ),
       );
@@ -163,20 +166,27 @@ export interface UploadOptions {
   onProgress?: (fraction: number) => void;
 }
 
-export async function uploadFile(
+interface UploadedFileLike {
+  id: string;
+  name: string;
+  size: number;
+}
+
+interface UploadResponseLike {
+  file: UploadedFileLike;
+}
+
+async function performUpload<T extends UploadResponseLike>(
   file: File,
-  parentId: string,
+  initUpload: () => Promise<UploadInitResponse>,
+  urls: { single: string; part: string },
+  completeUpload: (token: string, parts: UploadedPart[]) => Promise<T>,
+  abortUpload: (token: string) => Promise<unknown>,
   options: UploadOptions = {},
-): Promise<AdminFileCard> {
+): Promise<T> {
   const { signal, onProgress } = options;
 
-  const init = await api.admin.initUpload({
-    parentId,
-    name: file.name,
-    size: file.size,
-    contentType: file.type || undefined,
-  });
-
+  const init = await initUpload();
   const token = init.token;
   let lastReported = 0;
   const report = (loaded: number, force = false) => {
@@ -191,7 +201,7 @@ export async function uploadFile(
     if (init.mode === 'single') {
       const response = await withRetry(
         () =>
-          sendXhr<UploadedFileResponse>('/api/admin/uploads/single', {
+          sendXhr<T>(urls.single, {
             method: 'PUT',
             headers: { 'x-upload-token': token },
             body: file,
@@ -201,7 +211,7 @@ export async function uploadFile(
         signal,
       );
       onProgress?.(1);
-      return response.file;
+      return response;
     }
 
     const parts: UploadedPart[] = [];
@@ -218,7 +228,7 @@ export async function uploadFile(
 
       const part = await withRetry(
         () =>
-          sendXhr<UploadedPart>('/api/admin/uploads/part', {
+          sendXhr<UploadedPart>(urls.part, {
             method: 'PUT',
             headers: {
               'x-upload-token': token,
@@ -238,16 +248,61 @@ export async function uploadFile(
       report(end, true);
     }
 
-    const response = await api.admin.completeUpload(token, parts);
+    const response = await completeUpload(token, parts);
     onProgress?.(1);
-    return response.file;
+    return response;
   } catch (error) {
     if (
       init.mode === 'multipart' &&
       (signal?.aborted || isUploadCancelled(error))
     ) {
-      void api.admin.abortUpload(token).catch(() => undefined);
+      void abortUpload(token).catch(() => undefined);
     }
     throw error;
   }
+}
+
+export async function uploadFile(
+  file: File,
+  parentId: string,
+  options: UploadOptions = {},
+): Promise<AdminFileCard> {
+  const response = await performUpload<UploadedFileResponse>(
+    file,
+    () =>
+      api.admin.initUpload({
+        parentId,
+        name: file.name,
+        size: file.size,
+        contentType: file.type || undefined,
+      }),
+    { single: '/api/admin/uploads/single', part: '/api/admin/uploads/part' },
+    (token, parts) => api.admin.completeUpload(token, parts),
+    (token) => api.admin.abortUpload(token),
+    options,
+  );
+  return response.file;
+}
+
+export async function uploadKeyFile(
+  secret: string,
+  file: File,
+  parentId: string,
+  options: UploadOptions = {},
+): Promise<PublicUploadedFile> {
+  const response = await performUpload<PublicUploadedFileResponse>(
+    file,
+    () =>
+      api.upload.init(secret, {
+        parentId,
+        name: file.name,
+        size: file.size,
+        contentType: file.type || undefined,
+      }),
+    { single: '/api/upload/files/single', part: '/api/upload/files/part' },
+    (token, parts) => api.upload.complete(token, parts),
+    (token) => api.upload.abort(token),
+    options,
+  );
+  return response.file;
 }

@@ -3,7 +3,9 @@ import { HTTPException } from 'hono/http-exception';
 import type { AppContext } from './env';
 import { ApiError, isCrossSiteMutation } from './lib/http';
 import adminRoutes from './routes/admin';
+import directRoutes from './routes/direct';
 import publicRoutes from './routes/public';
+import uploadRoutes from './routes/upload';
 
 type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 416 | 429 | 500 | 503;
 
@@ -32,7 +34,9 @@ app.get('/api/health', (c) => {
 
 
 app.route('/api/admin', adminRoutes);
+app.route('/api/upload', uploadRoutes);
 app.route('/api', publicRoutes);
+app.route('/', directRoutes);
 
 app.notFound((c) => {
   return c.json({ error: '接口不存在', code: 'NOT_FOUND' }, 404);

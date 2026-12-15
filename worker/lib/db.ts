@@ -20,6 +20,7 @@ export interface NodeRow {
   content_type: string | null;
   etag: string | null;
   download_count: number;
+  upload_key_id?: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -238,6 +239,7 @@ export interface NewNode {
   size?: number | null;
   contentType?: string | null;
   etag?: string | null;
+  uploadKeyId?: string | null;
 }
 
 export async function insertNode(
@@ -249,8 +251,9 @@ export async function insertNode(
     .prepare(
       `INSERT INTO nodes (
         id, parent_id, kind, name, description, visibility, password_hash,
-        object_key, size, content_type, etag, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        object_key, size, content_type, etag, upload_key_id, created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       node.id,
@@ -264,6 +267,7 @@ export async function insertNode(
       node.size ?? null,
       node.contentType ?? null,
       node.etag ?? null,
+      node.uploadKeyId ?? null,
       now,
       now,
     )

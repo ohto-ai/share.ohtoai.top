@@ -218,3 +218,138 @@ export interface MoveNodeResponse {
     kind: NodeKind;
   };
 }
+
+export interface AdminDirectLink {
+  id: string;
+  nodeId: string;
+  token: string;
+  /** 站内路径，例如 `/d/<token>`。 */
+  path: string;
+  createdAt: number;
+  expiresAt: number | null;
+  downloadCount: number;
+  expired: boolean;
+}
+
+export interface DirectLinkListResponse {
+  links: AdminDirectLink[];
+}
+
+export interface CreateDirectLinkResponse {
+  link: AdminDirectLink;
+}
+
+export interface DeleteDirectLinkResponse {
+  ok: true;
+}
+
+export type UploadKeyMode = 'single' | 'multi';
+
+export interface AdminUploadKey {
+  id: string;
+  name: string;
+  mode: UploadKeyMode;
+  parentId: string | null;
+  targetPath: string;
+  createdAt: number;
+  expiresAt: number;
+  fileName: string | null;
+  size: number | null;
+  md5: string | null;
+  sha1: string | null;
+  sha256: string | null;
+  maxFiles: number | null;
+  maxTotalSize: number | null;
+  allowedExtensions: string[] | null;
+  allowSubfolders: boolean;
+  usedFiles: number;
+  usedBytes: number;
+  completed: boolean;
+  expired: boolean;
+  exhausted: boolean;
+}
+
+export interface UploadKeyListResponse {
+  keys: AdminUploadKey[];
+}
+
+export interface CreateUploadKeyInput {
+  name: string;
+  parentId: string;
+  mode: UploadKeyMode;
+  expiresAt: number;
+  fileName?: string | null;
+  size?: number | null;
+  md5?: string | null;
+  sha1?: string | null;
+  sha256?: string | null;
+  maxFiles?: number | null;
+  maxTotalSize?: number | null;
+  allowedExtensions?: string[] | null;
+  allowSubfolders?: boolean;
+}
+
+export interface CreateUploadKeyResponse {
+  uploadKey: AdminUploadKey;
+  /** 密钥明文仅在创建时返回一次。 */
+  secret: string;
+  /** 上传页站内路径，例如 `/upload?key=...`。 */
+  path: string;
+}
+
+export interface DeleteUploadKeyResponse {
+  ok: true;
+}
+
+export interface UploadKeyFolderInfo {
+  id: string;
+  parentId: string | null;
+  name: string;
+}
+
+export interface PublicUploadKeyTarget {
+  id: string | null;
+  name: string;
+  path: string;
+}
+
+export interface PublicUploadKeyInfo {
+  name: string;
+  mode: UploadKeyMode;
+  targetFolder: PublicUploadKeyTarget;
+  createdAt: number;
+  expiresAt: number;
+  fileName: string | null;
+  size: number | null;
+  md5: string | null;
+  sha1: string | null;
+  sha256: string | null;
+  completed: boolean;
+  maxFiles: number | null;
+  maxTotalSize: number | null;
+  allowedExtensions: string[] | null;
+  allowSubfolders: boolean;
+  usedFiles: number;
+  usedBytes: number;
+}
+
+export interface PublicUploadInitRequest {
+  parentId?: string;
+  name: string;
+  size: number;
+  contentType?: string;
+}
+
+export interface PublicUploadedFile {
+  id: string;
+  name: string;
+  size: number;
+}
+
+export interface PublicUploadedFileResponse {
+  file: PublicUploadedFile;
+}
+
+export interface CreateUploadKeyFolderResponse {
+  folder: UploadKeyFolderInfo;
+}

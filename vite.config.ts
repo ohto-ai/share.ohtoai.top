@@ -10,6 +10,10 @@ export default defineConfig({
         target: 'http://127.0.0.1:8797',
         changeOrigin: false,
       },
+      '/d': {
+        target: 'http://127.0.0.1:8797',
+        changeOrigin: false,
+      },
     },
   },
   build: {

@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Folder,
   FolderPlus,
+  Link2,
   MoveRight,
   Pencil,
   RefreshCw,
@@ -42,6 +43,7 @@ interface Props {
   onRefresh: () => void;
   onEditFolder: (folder: AdminFolderCard) => void;
   onEditFile: (file: AdminFileCard) => void;
+  onDirectLink: (file: AdminFileCard) => void;
   onMove: (child: AdminChild) => void;
   onDelete: (child: AdminChild) => void;
 }
@@ -55,6 +57,7 @@ export function AdminBrowser({
   onRefresh,
   onEditFolder,
   onEditFile,
+  onDirectLink,
   onMove,
   onDelete,
 }: Props) {
@@ -329,6 +332,15 @@ export function AdminBrowser({
                         aria-label={`复制 ${file.name} 的链接`}
                       >
                         <Copy size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn icon-btn-sm"
+                        onClick={() => onDirectLink(file)}
+                        title="创建直链"
+                        aria-label={`为 ${file.name} 创建直链`}
+                      >
+                        <Link2 size={14} />
                       </button>
                       <a
                         className="icon-btn icon-btn-sm"

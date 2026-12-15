@@ -1,6 +1,7 @@
 import {
   ArrowUpRight,
   ExternalLink,
+  KeyRound,
   LogOut,
   Menu,
   Settings,
@@ -27,10 +28,12 @@ import type {
 import { AdminBrowser } from '../../components/admin/AdminBrowser';
 import { AdminFolderTree } from '../../components/admin/AdminFolderTree';
 import { ConfirmDialog } from '../../components/admin/ConfirmDialog';
+import { DirectLinkModal } from '../../components/admin/DirectLinkModal';
 import { FileEditModal } from '../../components/admin/FileEditModal';
 import { FolderSettingsModal } from '../../components/admin/FolderSettingsModal';
 import { MoveNodeModal } from '../../components/admin/MoveNodeModal';
 import { SiteSettingsModal } from '../../components/admin/SiteSettingsModal';
+import { UploadKeysModal } from '../../components/admin/UploadKeysModal';
 import { UploadQueue } from '../../components/admin/UploadQueue';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { useSite } from '../../context/SiteContext';
@@ -67,6 +70,10 @@ export default function AdminWorkspace({ session }: Props) {
   const [fileModal, setFileModal] = useState<AdminFileCard | null>(null);
   const [moveTarget, setMoveTarget] = useState<AdminChild | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminChild | null>(null);
+  const [directLinkFile, setDirectLinkFile] = useState<AdminFileCard | null>(
+    null,
+  );
+  const [uploadKeysOpen, setUploadKeysOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -316,6 +323,14 @@ export default function AdminWorkspace({ session }: Props) {
           <button
             type="button"
             className="sidebar-action"
+            onClick={() => setUploadKeysOpen(true)}
+          >
+            <KeyRound size={15} />
+            上传密钥
+          </button>
+          <button
+            type="button"
+            className="sidebar-action"
             onClick={() => setSettingsOpen(true)}
           >
             <Settings size={15} />
@@ -394,6 +409,7 @@ export default function AdminWorkspace({ session }: Props) {
               setFolderModal({ mode: 'edit', folder })
             }
             onEditFile={(file) => setFileModal(file)}
+            onDirectLink={(file) => setDirectLinkFile(file)}
             onMove={(child) => setMoveTarget(child)}
             onDelete={(child) => setDeleteTarget(child)}
           />
@@ -455,6 +471,22 @@ export default function AdminWorkspace({ session }: Props) {
           open
           onClose={() => setSettingsOpen(false)}
           onSaved={() => undefined}
+        />
+      ) : null}
+
+      {uploadKeysOpen ? (
+        <UploadKeysModal
+          open
+          folders={tree?.folders ?? []}
+          onClose={() => setUploadKeysOpen(false)}
+        />
+      ) : null}
+
+      {directLinkFile ? (
+        <DirectLinkModal
+          open
+          file={directLinkFile}
+          onClose={() => setDirectLinkFile(null)}
         />
       ) : null}
 

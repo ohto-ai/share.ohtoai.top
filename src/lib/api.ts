@@ -5,17 +5,28 @@ import type {
   AdminSession,
   AdminTreeResponse,
   ApiErrorBody,
+  CreateDirectLinkResponse,
   CreateFolderInput,
+  CreateUploadKeyFolderResponse,
+  CreateUploadKeyInput,
+  CreateUploadKeyResponse,
+  DeleteDirectLinkResponse,
   DeleteNodeResponse,
+  DeleteUploadKeyResponse,
+  DirectLinkListResponse,
   FilePageResponse,
   FolderPageResponse,
   MoveNodeResponse,
+  PublicUploadedFileResponse,
+  PublicUploadInitRequest,
+  PublicUploadKeyInfo,
   SiteSettings,
   UpdateFileInput,
   UpdateFolderInput,
   UploadedFileResponse,
   UploadInitRequest,
   UploadInitResponse,
+  UploadKeyListResponse,
   UnlockResponse,
 } from '../../shared/types';
 
@@ -187,6 +198,50 @@ export const api = {
       });
     },
 
+    listDirectLinks(fileId: string): Promise<DirectLinkListResponse> {
+      return request(
+        `/api/admin/files/${encodeURIComponent(fileId)}/direct-links`,
+      );
+    },
+
+    createDirectLink(
+      fileId: string,
+      expiresAt: number | null,
+    ): Promise<CreateDirectLinkResponse> {
+      return request(
+        `/api/admin/files/${encodeURIComponent(fileId)}/direct-links`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ expiresAt }),
+        },
+      );
+    },
+
+    deleteDirectLink(id: string): Promise<DeleteDirectLinkResponse> {
+      return request(`/api/admin/direct-links/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+    },
+
+    listUploadKeys(): Promise<UploadKeyListResponse> {
+      return request('/api/admin/upload-keys');
+    },
+
+    createUploadKey(
+      input: CreateUploadKeyInput,
+    ): Promise<CreateUploadKeyResponse> {
+      return request('/api/admin/upload-keys', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    deleteUploadKey(id: string): Promise<DeleteUploadKeyResponse> {
+      return request(`/api/admin/upload-keys/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+    },
+
     initUpload(input: UploadInitRequest): Promise<UploadInitResponse> {
       return request('/api/admin/uploads', {
         method: 'POST',
@@ -207,6 +262,50 @@ export const api = {
 
     abortUpload(token: string): Promise<{ ok: true }> {
       return request('/api/admin/uploads/abort', {
+        method: 'POST',
+        headers: { 'x-upload-token': token },
+      });
+    },
+  },
+
+  upload: {
+    info(key: string): Promise<PublicUploadKeyInfo> {
+      return request(`/api/upload/${encodeURIComponent(key)}`);
+    },
+
+    createFolder(
+      key: string,
+      input: { parentId?: string; name: string },
+    ): Promise<CreateUploadKeyFolderResponse> {
+      return request(`/api/upload/${encodeURIComponent(key)}/folders`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    init(
+      key: string,
+      input: PublicUploadInitRequest,
+    ): Promise<UploadInitResponse> {
+      return request(`/api/upload/${encodeURIComponent(key)}/files`, {
+        method: 'POST',
+        body: JSON.stringify(input),
+      });
+    },
+
+    complete(
+      token: string,
+      parts: { partNumber: number; etag: string }[],
+    ): Promise<PublicUploadedFileResponse> {
+      return request('/api/upload/files/complete', {
+        method: 'POST',
+        body: JSON.stringify({ parts }),
+        headers: { 'x-upload-token': token },
+      });
+    },
+
+    abort(token: string): Promise<{ ok: true }> {
+      return request('/api/upload/files/abort', {
         method: 'POST',
         headers: { 'x-upload-token': token },
       });
