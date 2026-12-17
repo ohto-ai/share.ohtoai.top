@@ -61,9 +61,6 @@ export function Modal({
       ref={dialogRef}
       className={`modal${wide ? ' modal-wide' : ''}`}
       aria-labelledby={titleId}
-      onClick={(event) => {
-        if (event.target === dialogRef.current) onClose();
-      }}
     >
       <div className="modal-panel">
         <header className="modal-head">
