@@ -2,17 +2,19 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AdminSession } from '../../shared/types';
 import type { AdminIdentity, AppContext, Env } from '../env';
-import { signPayload, verifySignedPayload } from './crypto';
+import { sha256Hex, signPayload, verifySignedPayload } from './crypto';
 import { ApiError } from './http';
 import { ssoConfigured } from './sso';
 
 const ADMIN_COOKIE = 'share_admin';
+const AVATAR_BASE_URL = 'https://avatar.ohtoai.top';
 
 interface AdminCookiePayload {
   v: 1;
   sub: 'sso';
   exp: number;
   email: string;
+  name?: string;
 }
 
 function secureCookie(c: Context<AppContext>): boolean {
@@ -46,7 +48,14 @@ async function readAdminCookie(
     return null;
   }
 
-  return { email: payload.email, dev: false };
+  return {
+    email: payload.email,
+    name:
+      typeof payload.name === 'string' && payload.name.trim()
+        ? payload.name.trim()
+        : undefined,
+    dev: false,
+  };
 }
 
 /** SSO 只负责证明身份；登录成功后仍使用本应用自己的签名会话 Cookie。 */
@@ -57,10 +66,11 @@ export async function issueSsoAdminSession(
 ): Promise<AdminIdentity> {
   const secret = getSessionSecret(c.env);
   const email = user.email?.trim() || user.sub;
+  const name = user.name?.trim() || undefined;
   const now = Date.now();
   const expiresAt = sessionExpiresAt * 1000;
   const token = await signPayload<AdminCookiePayload>(
-    { v: 1, sub: 'sso', exp: expiresAt, email },
+    { v: 1, sub: 'sso', exp: expiresAt, email, name },
     secret,
   );
   setCookie(c, ADMIN_COOKIE, token, {
@@ -70,7 +80,7 @@ export async function issueSsoAdminSession(
     path: '/',
     maxAge: Math.max(60, Math.floor((expiresAt - now) / 1000)),
   });
-  return { email, dev: false };
+  return { email, name, dev: false };
 }
 
 export function clearAdminSession(c: Context<AppContext>): void {
@@ -123,9 +133,17 @@ export function optionalSessionSecret(env: Env): string | null {
   return secret && secret.length >= 16 ? secret : null;
 }
 
-export function adminSession(admin: AdminIdentity): AdminSession {
+export async function adminSession(
+  admin: AdminIdentity,
+): Promise<AdminSession> {
+  const normalizedEmail = admin.email.trim().toLowerCase();
+  const avatarUrl = normalizedEmail
+    ? `${AVATAR_BASE_URL}/avatar/${await sha256Hex(normalizedEmail)}?s=96&d=identicon`
+    : null;
   return {
     email: admin.email,
+    name: admin.name,
+    avatarUrl,
     dev: admin.dev,
   };
 }

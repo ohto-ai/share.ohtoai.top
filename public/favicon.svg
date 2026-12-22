@@ -1,12 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="文件站">
   <defs>
     <linearGradient id="g" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#2a816b"/>
-      <stop offset="1" stop-color="#145344"/>
+      <stop stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#g)"/>
-  <path d="M16 22.5c0-1.93 1.57-3.5 3.5-3.5h8.1l3.2 3.6h13.7c1.93 0 3.5 1.57 3.5 3.5v15.9c0 1.93-1.57 3.5-3.5 3.5h-25c-1.93 0-3.5-1.57-3.5-3.5V22.5Z" fill="#f7f3e9"/>
-  <path d="M16 27.8h32v13.7c0 1.93-1.57 3.5-3.5 3.5h-25c-1.93 0-3.5-1.57-3.5-3.5V27.8Z" fill="#e9dfc9"/>
-  <circle cx="45.5" cy="18.5" r="4.5" fill="#e9a15b"/>
+  <rect width="64" height="64" rx="0" fill="url(#g)"/>
+  <path d="M12 18h14l4 5h22v24H12V18Z" fill="#ffffff"/>
+  <path d="M32 28l10 9h-6v7h-8v-7h-6z" fill="#1d4ed8"/>
 </svg>

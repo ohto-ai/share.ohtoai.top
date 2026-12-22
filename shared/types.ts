@@ -109,6 +109,9 @@ export interface ApiErrorBody {
 
 export interface AdminSession {
   email: string;
+  name?: string;
+  /** ohtoai Gravatar 代理地址，根据 SSO 邮箱生成。 */
+  avatarUrl: string | null;
   dev: boolean;
 }
 

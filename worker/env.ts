@@ -20,6 +20,7 @@ export interface Env {
 
 export interface AdminIdentity {
   email: string;
+  name?: string;
   dev: boolean;
 }
 

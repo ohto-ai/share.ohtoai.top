@@ -158,8 +158,8 @@ function rootFolder(): AdminFolder {
   };
 }
 
-routes.get('/session', (c) => {
-  const payload: AdminSession = adminSession(c.get('admin'));
+routes.get('/session', async (c) => {
+  const payload: AdminSession = await adminSession(c.get('admin'));
   return c.json(payload);
 });
 

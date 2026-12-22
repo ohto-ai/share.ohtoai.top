@@ -26,7 +26,7 @@ export function useTheme() {
     if (meta) {
       meta.setAttribute(
         'content',
-        theme === 'dark' ? '#101412' : '#f6f4ee',
+        theme === 'dark' ? '#0b0d11' : '#f5f6f8',
       );
     }
   }, [theme]);

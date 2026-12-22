@@ -14,6 +14,7 @@ import {
 import { Link } from 'react-router-dom';
 import type { AdminSession } from '../../shared/types';
 import AdminWorkspace from './admin/AdminWorkspace';
+import { LogoMark } from '../components/LogoMark';
 import { useSite } from '../context/SiteContext';
 import { ApiError, api, errorMessage, isApiError } from '../lib/api';
 
@@ -85,7 +86,7 @@ export default function AdminPage() {
     return (
       <div className="admin-gate">
         <div className="gate-card gate-loading">
-          <span className="gate-brand-mark">A</span>
+          <LogoMark className="gate-brand-mark" size={44} />
           <Loader2 size={20} className="spin" />
           <p>正在验证管理身份…</p>
         </div>

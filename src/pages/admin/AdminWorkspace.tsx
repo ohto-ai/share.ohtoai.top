@@ -36,6 +36,7 @@ import { SiteSettingsModal } from '../../components/admin/SiteSettingsModal';
 import { UploadKeysModal } from '../../components/admin/UploadKeysModal';
 import { UploadQueue } from '../../components/admin/UploadQueue';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { LogoMark } from '../../components/LogoMark';
 import { useSite } from '../../context/SiteContext';
 import { useToast } from '../../context/ToastContext';
 import { useUploads } from '../../hooks/useUploads';
@@ -53,6 +54,42 @@ type FolderModalState =
 
 interface Props {
   session: AdminSession;
+}
+
+function AdminAccount({ session }: Props) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const label = session.name || session.email;
+  const avatarUrl = session.avatarUrl;
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
+
+  return (
+    <div
+      className="admin-account"
+      title={`ohtoai SSO · ${session.email}`}
+    >
+      <span className="admin-account-avatar" aria-hidden>
+        {avatarUrl && !avatarFailed ? (
+          <img
+            src={avatarUrl}
+            alt=""
+            width={32}
+            height={32}
+            referrerPolicy="no-referrer"
+            onError={() => setAvatarFailed(true)}
+          />
+        ) : (
+          initials(label)
+        )}
+      </span>
+      <span className="admin-account-copy">
+        <strong>{label}</strong>
+        {session.name ? <small>{session.email}</small> : null}
+      </span>
+    </div>
+  );
 }
 
 export default function AdminWorkspace({ session }: Props) {
@@ -269,9 +306,7 @@ export default function AdminWorkspace({ session }: Props) {
       <aside className={`admin-sidebar${sidebarOpen ? ' is-open' : ''}`}>
         <div className="admin-sidebar-head">
           <Link to="/" className="admin-brand">
-            <span className="brand-mark admin-brand-mark" aria-hidden>
-              {initials(settings.siteName)}
-            </span>
+            <LogoMark className="brand-mark admin-brand-mark" size={32} />
             <span className="admin-brand-copy">
               <strong>{settings.siteName}</strong>
               <small>管理后台</small>
@@ -383,7 +418,7 @@ export default function AdminWorkspace({ session }: Props) {
             {session.dev ? (
               <span className="dev-badge">本地开发</span>
             ) : (
-              <span className="dev-badge">密码登录</span>
+              <AdminAccount session={session} />
             )}
             <a
               href="/"

@@ -1,7 +1,7 @@
 import { LibraryBig } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { useSite } from '../context/SiteContext';
-import { initials } from '../lib/format';
+import { LogoMark } from './LogoMark';
 import { ThemeToggle } from './ThemeToggle';
 
 export function SiteHeader() {
@@ -11,9 +11,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="header-inner page-container">
         <Link to="/" className="brand" aria-label="返回文件库首页">
-          <span className="brand-mark" aria-hidden>
-            {initials(settings.siteName)}
-          </span>
+          <LogoMark className="brand-mark" />
           <span className="brand-copy">
             <span className="brand-name">{settings.siteName}</span>
             <span className="brand-sub">PERSONAL ARCHIVE</span>
