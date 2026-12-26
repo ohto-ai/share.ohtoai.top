@@ -22,6 +22,83 @@ export interface SsoUser {
   email?: string;
   name?: string;
   scope: string;
+  permissions?: string[];
+}
+
+export function hasSsoPermission(
+  user: { permissions?: string[] } | null | undefined,
+  permission: string,
+): boolean {
+  const value = permission.trim();
+  if (!user?.permissions?.length || !value) return false;
+  for (const granted of user.permissions) {
+    if (granted === '*' || granted === value) return true;
+    if (granted.endsWith(':*') && value.startsWith(granted.slice(0, -1))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const permissionCache = new Map<
+  string,
+  { allowed: boolean; expiresAt: number }
+>();
+const PERMISSION_CACHE_MS = 30_000;
+
+/**
+ * Live check against the SSO auth server for a user's current permissions
+ * (resolved from their permission group). Used to re-validate existing local
+ * admin sessions so permission removal takes effect without waiting for the
+ * local cookie to expire. Results are cached briefly per isolate.
+ */
+export async function checkSsoUserPermission(
+  env: SsoEnv,
+  userId: string | undefined,
+  permission: string,
+): Promise<boolean> {
+  if (!userId || !permission || !ssoConfigured(env)) return false;
+  let cfg: ResolvedConfig;
+  try {
+    cfg = config(env);
+  } catch {
+    return false;
+  }
+
+  const cacheKey = `${cfg.issuer}|${cfg.clientId}|${userId}|${permission}`;
+  const cached = permissionCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.allowed;
+
+  try {
+    const response = await authFetch(env, cfg, '/internal/user-permission', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Secret': cfg.internalSecret,
+        'X-Expected-Client-Id': cfg.clientId,
+      },
+      body: JSON.stringify({ user_id: userId, permission }),
+    });
+    if (!response.ok) {
+      console.error(
+        'SSO user permission check failed',
+        response.status,
+        await response.clone().text(),
+      );
+      return false;
+    }
+    const data = (await response.json()) as { allowed?: boolean };
+    const allowed = data.allowed === true;
+    if (permissionCache.size > 1000) permissionCache.clear();
+    permissionCache.set(cacheKey, {
+      allowed,
+      expiresAt: Date.now() + PERMISSION_CACHE_MS,
+    });
+    return allowed;
+  } catch (error) {
+    console.error('SSO user permission check unavailable', error);
+    return false;
+  }
 }
 
 export type SsoCallbackResult =
@@ -255,6 +332,7 @@ export async function finishSsoLogin(
       email?: string;
       name?: string;
       scope?: string;
+      permissions?: string[];
       sso_session_exp?: number;
     };
     if (!identity.active || typeof identity.sub !== 'string') {
@@ -274,6 +352,11 @@ export async function finishSsoLogin(
         email: identity.email,
         name: identity.name,
         scope: identity.scope || '',
+        permissions: Array.isArray(identity.permissions)
+          ? identity.permissions.filter(
+              (item): item is string => typeof item === 'string',
+            )
+          : [],
       },
       returnTo: payload.returnTo,
       sessionExpiresAt: identity.sso_session_exp,

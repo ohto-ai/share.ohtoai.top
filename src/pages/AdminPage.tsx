@@ -54,7 +54,11 @@ export default function AdminPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [ssoError] = useState(() => {
     const error = new URLSearchParams(window.location.search).get('sso_error');
-    return error ? `SSO 登录失败：${error}` : '';
+    if (!error) return '';
+    if (error === 'no_permission') {
+      return '当前账户没有管理后台权限，请联系管理员分配权限组。';
+    }
+    return `SSO 登录失败：${error}`;
   });
 
   const load = useCallback(async () => {

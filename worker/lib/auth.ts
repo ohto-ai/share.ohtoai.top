@@ -4,17 +4,39 @@ import type { AdminSession } from '../../shared/types';
 import type { AdminIdentity, AppContext, Env } from '../env';
 import { sha256Hex, signPayload, verifySignedPayload } from './crypto';
 import { ApiError } from './http';
-import { ssoConfigured } from './sso';
+import { checkSsoUserPermission, ssoConfigured } from './sso';
 
 const ADMIN_COOKIE = 'share_admin';
 const AVATAR_BASE_URL = 'https://avatar.ohtoai.top';
 
 interface AdminCookiePayload {
-  v: 1;
+  v: 2;
   sub: 'sso';
   exp: number;
   email: string;
   name?: string;
+  /** SSO account id; admin permission is re-checked against SSO. */
+  userId: string;
+}
+
+export function adminPermission(env: Env): string {
+  const clientId = env.SSO_CLIENT_ID?.trim() || 'share';
+  return `${clientId}:admin:access`;
+}
+
+export async function hasAdminPermission(
+  env: Env,
+  user: { sub?: string; permissions?: string[] },
+): Promise<boolean> {
+  const required = adminPermission(env);
+  if (user.permissions?.some((granted) =>
+    granted === '*' ||
+    granted === required ||
+    (granted.endsWith(':*') && required.startsWith(granted.slice(0, -1)))
+  )) {
+    return true;
+  }
+  return checkSsoUserPermission(env, user.sub, required);
 }
 
 function secureCookie(c: Context<AppContext>): boolean {
@@ -40,8 +62,10 @@ async function readAdminCookie(
   );
   if (
     !payload ||
-    payload.v !== 1 ||
+    payload.v !== 2 ||
     payload.sub !== 'sso' ||
+    typeof payload.userId !== 'string' ||
+    !payload.userId ||
     typeof payload.email !== 'string' ||
     !payload.email
   ) {
@@ -54,6 +78,7 @@ async function readAdminCookie(
       typeof payload.name === 'string' && payload.name.trim()
         ? payload.name.trim()
         : undefined,
+    userId: payload.userId,
     dev: false,
   };
 }
@@ -70,7 +95,7 @@ export async function issueSsoAdminSession(
   const now = Date.now();
   const expiresAt = sessionExpiresAt * 1000;
   const token = await signPayload<AdminCookiePayload>(
-    { v: 1, sub: 'sso', exp: expiresAt, email, name },
+    { v: 2, sub: 'sso', exp: expiresAt, email, name, userId: user.sub },
     secret,
   );
   setCookie(c, ADMIN_COOKIE, token, {
@@ -80,7 +105,7 @@ export async function issueSsoAdminSession(
     path: '/',
     maxAge: Math.max(60, Math.floor((expiresAt - now) / 1000)),
   });
-  return { email, name, dev: false };
+  return { email, name, userId: user.sub, dev: false };
 }
 
 export function clearAdminSession(c: Context<AppContext>): void {
@@ -91,7 +116,24 @@ export async function resolveAdmin(
   c: Context<AppContext>,
 ): Promise<AdminIdentity> {
   const existingAdmin = await readAdminCookie(c);
-  if (existingAdmin) return existingAdmin;
+  if (existingAdmin) {
+    if (existingAdmin.dev) return existingAdmin;
+    if (
+      await checkSsoUserPermission(
+        c.env,
+        existingAdmin.userId,
+        adminPermission(c.env),
+      )
+    ) {
+      return existingAdmin;
+    }
+    clearAdminSession(c);
+    throw new ApiError(
+      403,
+      '当前账户没有管理后台权限，请联系管理员分配权限组',
+      'FORBIDDEN',
+    );
+  }
 
   if (ssoConfigured(c.env)) {
     throw new ApiError(401, '请使用 ohtoai SSO 登录', 'UNAUTHORIZED');
@@ -104,11 +146,19 @@ export async function resolveAdmin(
   );
 }
 
-/** 公开页面上的“管理员预览”身份，只接受 SSO 登录会话。 */
+/** 公开页面上的“管理员预览”身份，只接受仍有管理权限的 SSO 登录会话。 */
 export async function getOptionalAdmin(
   c: Context<AppContext>,
 ): Promise<AdminIdentity | null> {
-  return readAdminCookie(c);
+  const admin = await readAdminCookie(c);
+  if (!admin) return null;
+  if (admin.dev) return admin;
+  const allowed = await checkSsoUserPermission(
+    c.env,
+    admin.userId,
+    adminPermission(c.env),
+  );
+  return allowed ? admin : null;
 }
 
 export const requireAdmin: MiddlewareHandler<AppContext> = async (c, next) => {

@@ -22,6 +22,8 @@ export interface AdminIdentity {
   email: string;
   name?: string;
   dev: boolean;
+  /** SSO account id (`sub`), used for live permission checks. */
+  userId?: string;
 }
 
 export interface AppVariables {
