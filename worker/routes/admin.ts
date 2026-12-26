@@ -26,7 +26,6 @@ import {
   adminSession,
   clearAdminSession,
   getSessionSecret,
-  hasAdminPermission,
   issueSsoAdminSession,
   requireAdmin,
 } from '../lib/auth';
@@ -124,15 +123,6 @@ routes.get('/sso/callback', async (c) => {
       `/admin?sso_error=${encodeURIComponent(result.error)}`,
       302,
     );
-    for (const cookie of result.setCookies) {
-      response.headers.append('Set-Cookie', cookie);
-    }
-    return response;
-  }
-
-  if (!(await hasAdminPermission(c.env, result.user))) {
-    clearAdminSession(c);
-    const response = c.redirect('/admin?sso_error=no_permission', 302);
     for (const cookie of result.setCookies) {
       response.headers.append('Set-Cookie', cookie);
     }

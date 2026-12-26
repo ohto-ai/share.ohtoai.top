@@ -144,6 +144,30 @@ export default function AdminPage() {
     );
   }
 
+  if (error.status === 403) {
+    return (
+      <AdminGate
+        icon="shield"
+        title="没有管理权限"
+        message={error.message}
+        actions={
+          <>
+            <Link to="/" className="btn btn-secondary">
+              <ArrowLeft size={15} />
+              返回文件库
+            </Link>
+            <a
+              className="btn btn-primary"
+              href="https://sso.ohtoai.top/account"
+            >
+              管理 SSO 账号
+            </a>
+          </>
+        }
+      />
+    );
+  }
+
   if (error.status === 401) {
     return (
       <AdminGate

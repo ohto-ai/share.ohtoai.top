@@ -127,10 +127,9 @@ export async function resolveAdmin(
     ) {
       return existingAdmin;
     }
-    clearAdminSession(c);
     throw new ApiError(
       403,
-      '当前账户没有管理后台权限，请联系管理员分配权限组',
+      `当前账户${existingAdmin.email ? `（${existingAdmin.email}）` : ''}已登录，但没有管理后台权限，请联系管理员分配权限组`,
       'FORBIDDEN',
     );
   }
