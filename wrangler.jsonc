@@ -44,9 +44,10 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "share-ohtoai-db",
-			"database_id": "a82ab570-cb41-4ee3-9274-11bc9b7f9587",
-			"migrations_dir": "migrations"
+			"database_name": "ohtoai-apps-db",
+			"database_id": "dc1b92f4-ef6f-48cd-a189-0dbdac4998a1",
+			"migrations_dir": "migrations",
+			"migrations_table": "share_migrations"
 		}
 	]
 }

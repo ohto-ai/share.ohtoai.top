@@ -162,7 +162,7 @@ export async function getUploadKeyById(
   id: string,
 ): Promise<UploadKeyRow | null> {
   return db
-    .prepare('SELECT * FROM upload_keys WHERE id = ?')
+    .prepare('SELECT * FROM share_upload_keys WHERE id = ?')
     .bind(id)
     .first<UploadKeyRow>();
 }
@@ -174,7 +174,7 @@ export async function getUploadKeyBySecret(
   if (!isValidUploadKeyFormat(secret)) return null;
   const hash = await hashUploadKey(secret);
   return db
-    .prepare('SELECT * FROM upload_keys WHERE key_hash = ?')
+    .prepare('SELECT * FROM share_upload_keys WHERE key_hash = ?')
     .bind(hash)
     .first<UploadKeyRow>();
 }

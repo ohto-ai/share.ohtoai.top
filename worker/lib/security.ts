@@ -23,7 +23,7 @@ export async function consumeRateLimit(
 
   const row = await db
     .prepare(
-      `INSERT INTO rate_limits (key, count, reset_at)
+      `INSERT INTO share_rate_limits (key, count, reset_at)
        VALUES (?, 1, ?)
        ON CONFLICT(key) DO UPDATE SET
          count = CASE
@@ -51,5 +51,5 @@ export async function clearRateLimit(
   db: D1Database,
   key: string,
 ): Promise<void> {
-  await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind(key).run();
+  await db.prepare('DELETE FROM share_rate_limits WHERE key = ?').bind(key).run();
 }

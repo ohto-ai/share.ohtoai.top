@@ -300,7 +300,7 @@ async function rollbackKeyUsage(
   if (key.mode === 'single') {
     await db
       .prepare(
-        `UPDATE upload_keys
+        `UPDATE share_upload_keys
          SET used_files = 0, used_bytes = 0,
              completed_file_id = NULL, completed_at = NULL
          WHERE id = ? AND completed_file_id = ?`,
@@ -311,7 +311,7 @@ async function rollbackKeyUsage(
   }
   await db
     .prepare(
-      `UPDATE upload_keys
+      `UPDATE share_upload_keys
        SET used_files = MAX(0, used_files - 1),
            used_bytes = MAX(0, used_bytes - ?)
        WHERE id = ?`,
@@ -335,7 +335,7 @@ async function finalizeKeyUpload(
   let claimed = false;
   if (key.mode === 'single') {
     const result = await c.env.DB.prepare(
-      `UPDATE upload_keys
+      `UPDATE share_upload_keys
        SET used_files = 1, used_bytes = ?, completed_file_id = ?,
            completed_at = ?
        WHERE id = ? AND used_files = 0 AND expires_at > ?`,
@@ -345,7 +345,7 @@ async function finalizeKeyUpload(
     claimed = Boolean(result.meta.changes);
   } else {
     const result = await c.env.DB.prepare(
-      `UPDATE upload_keys
+      `UPDATE share_upload_keys
        SET used_files = used_files + 1, used_bytes = used_bytes + ?
        WHERE id = ? AND expires_at > ?
          AND (max_files IS NULL OR used_files + 1 <= max_files)
@@ -436,7 +436,7 @@ routes.post('/:key/folders', async (c) => {
   const parentId = await resolveUploadParent(c, key, body.parentId);
 
   const count = await c.env.DB.prepare(
-    "SELECT COUNT(*) AS count FROM nodes WHERE upload_key_id = ? AND kind = 'folder'",
+    "SELECT COUNT(*) AS count FROM share_nodes WHERE upload_key_id = ? AND kind = 'folder'",
   )
     .bind(key.id)
     .first<{ count: number }>();

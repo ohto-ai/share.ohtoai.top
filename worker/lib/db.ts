@@ -42,7 +42,7 @@ const SITE_DEFAULTS: SiteSettings = {
 
 export async function getSiteSettings(db: D1Database): Promise<SiteSettings> {
   const result = await db
-    .prepare('SELECT key, value FROM settings')
+    .prepare('SELECT key, value FROM share_settings')
     .all<{ key: string; value: string }>();
 
   const map = new Map(result.results.map((row) => [row.key, row.value]));
@@ -55,7 +55,7 @@ export async function getSiteSettings(db: D1Database): Promise<SiteSettings> {
 }
 
 export async function getNode(db: D1Database, id: string): Promise<NodeRow | null> {
-  return db.prepare('SELECT * FROM nodes WHERE id = ?').bind(id).first<NodeRow>();
+  return db.prepare('SELECT * FROM share_nodes WHERE id = ?').bind(id).first<NodeRow>();
 }
 
 export async function getNodeChain(
@@ -72,12 +72,12 @@ export async function getNodeChain(
         SELECT id, parent_id, kind, name, description, visibility, password_hash,
                object_key, size, content_type, etag, download_count,
                created_at, updated_at, 0
-        FROM nodes WHERE id = ?
+        FROM share_nodes WHERE id = ?
         UNION ALL
         SELECT n.id, n.parent_id, n.kind, n.name, n.description, n.visibility,
                n.password_hash, n.object_key, n.size, n.content_type, n.etag,
                n.download_count, n.created_at, n.updated_at, chain.depth + 1
-        FROM nodes n JOIN chain ON n.id = chain.parent_id
+        FROM share_nodes n JOIN chain ON n.id = chain.parent_id
       )
       SELECT id, parent_id, kind, name, description, visibility, password_hash,
              object_key, size, content_type, etag, download_count, created_at,
@@ -96,12 +96,12 @@ export async function getChildNodes(
   const result = await db
     .prepare(
       `SELECT n.*,
-        (SELECT COUNT(*) FROM nodes c WHERE c.parent_id = n.id) AS child_count,
-        (SELECT COUNT(*) FROM nodes c
+        (SELECT COUNT(*) FROM share_nodes c WHERE c.parent_id = n.id) AS child_count,
+        (SELECT COUNT(*) FROM share_nodes c
           WHERE c.parent_id = n.id
             AND (c.kind = 'file' OR c.visibility <> 'private')
         ) AS visible_child_count
-       FROM nodes n
+       FROM share_nodes n
        WHERE IFNULL(n.parent_id, '') = ?
        ORDER BY CASE n.kind WHEN 'folder' THEN 0 ELSE 1 END,
                 n.name COLLATE NOCASE ASC`,
@@ -115,8 +115,8 @@ export async function getFolderTree(db: D1Database): Promise<FolderRow[]> {
   const result = await db
     .prepare(
       `SELECT n.*,
-        (SELECT COUNT(*) FROM nodes c WHERE c.parent_id = n.id) AS child_count
-       FROM nodes n
+        (SELECT COUNT(*) FROM share_nodes c WHERE c.parent_id = n.id) AS child_count
+       FROM share_nodes n
        WHERE n.kind = 'folder'
        ORDER BY n.name COLLATE NOCASE ASC`,
     )
@@ -132,7 +132,7 @@ export async function getStats(db: D1Database): Promise<AdminStats> {
         COALESCE(SUM(CASE WHEN kind = 'file' THEN 1 ELSE 0 END), 0) AS file_count,
         COALESCE(SUM(CASE WHEN kind = 'file' THEN size ELSE 0 END), 0) AS total_size,
         COALESCE(SUM(CASE WHEN kind = 'file' THEN download_count ELSE 0 END), 0) AS download_count
-       FROM nodes`,
+       FROM share_nodes`,
     )
     .first<{
       folder_count: number;
@@ -181,7 +181,7 @@ export async function nameExists(
 ): Promise<boolean> {
   const row = await db
     .prepare(
-      `SELECT 1 AS hit FROM nodes
+      `SELECT 1 AS hit FROM share_nodes
        WHERE IFNULL(parent_id, '') = ?
          AND LOWER(name) = LOWER(?)
          AND id <> ?
@@ -207,7 +207,7 @@ export async function nextAvailableName(
   kind: 'folder' | 'file' = 'file',
 ): Promise<string> {
   const result = await db
-    .prepare(`SELECT name FROM nodes WHERE IFNULL(parent_id, '') = ?`)
+    .prepare(`SELECT name FROM share_nodes WHERE IFNULL(parent_id, '') = ?`)
     .bind(parentId ?? '')
     .all<{ name: string }>();
 
@@ -249,7 +249,7 @@ export async function insertNode(
   const now = Date.now();
   await db
     .prepare(
-      `INSERT INTO nodes (
+      `INSERT INTO share_nodes (
         id, parent_id, kind, name, description, visibility, password_hash,
         object_key, size, content_type, etag, upload_key_id, created_at,
         updated_at
@@ -286,7 +286,7 @@ export async function touchParent(
 ): Promise<void> {
   if (!parentId) return;
   await db
-    .prepare('UPDATE nodes SET updated_at = ? WHERE id = ? AND kind = ?')
+    .prepare('UPDATE share_nodes SET updated_at = ? WHERE id = ? AND kind = ?')
     .bind(Date.now(), parentId, 'folder')
     .run();
 }
@@ -304,10 +304,10 @@ export async function getSubtree(
   const result = await db
     .prepare(
       `WITH RECURSIVE sub(id, kind, object_key) AS (
-        SELECT id, kind, object_key FROM nodes WHERE id = ?
+        SELECT id, kind, object_key FROM share_nodes WHERE id = ?
         UNION ALL
         SELECT n.id, n.kind, n.object_key
-        FROM nodes n JOIN sub ON n.parent_id = sub.id
+        FROM share_nodes n JOIN sub ON n.parent_id = sub.id
       )
       SELECT id, kind, object_key FROM sub`,
     )
@@ -323,11 +323,11 @@ export async function deleteSubtree(
   await db
     .prepare(
       `WITH RECURSIVE sub(id) AS (
-        SELECT id FROM nodes WHERE id = ?
+        SELECT id FROM share_nodes WHERE id = ?
         UNION ALL
-        SELECT n.id FROM nodes n JOIN sub ON n.parent_id = sub.id
+        SELECT n.id FROM share_nodes n JOIN sub ON n.parent_id = sub.id
       )
-      DELETE FROM nodes WHERE id IN (SELECT id FROM sub)`,
+      DELETE FROM share_nodes WHERE id IN (SELECT id FROM sub)`,
     )
     .bind(id)
     .run();

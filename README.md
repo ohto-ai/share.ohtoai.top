@@ -158,7 +158,7 @@ npm run build
 
 ```bash
 npx wrangler login
-npx wrangler d1 create share-ohtoai-db
+npx wrangler d1 create ohtoai-apps-db
 npx wrangler r2 bucket create share-ohtoai-files
 ```
 

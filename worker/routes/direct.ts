@@ -54,7 +54,7 @@ routes.on(['GET', 'HEAD'], '/d/:token', async (c) => {
   }
 
   const link = await c.env.DB.prepare(
-    'SELECT * FROM direct_links WHERE token = ?',
+    'SELECT * FROM share_direct_links WHERE token = ?',
   )
     .bind(token)
     .first<DirectLinkRow>();
@@ -96,10 +96,10 @@ routes.on(['GET', 'HEAD'], '/d/:token', async (c) => {
   if (!rangeHeader) {
     const increment = c.env.DB.batch([
       c.env.DB.prepare(
-        'UPDATE nodes SET download_count = download_count + 1 WHERE id = ?',
+        'UPDATE share_nodes SET download_count = download_count + 1 WHERE id = ?',
       ).bind(file.id),
       c.env.DB.prepare(
-        'UPDATE direct_links SET download_count = download_count + 1 WHERE id = ?',
+        'UPDATE share_direct_links SET download_count = download_count + 1 WHERE id = ?',
       ).bind(link.id),
     ]).catch((error) => {
       console.error('Failed to increment direct link download count', error);

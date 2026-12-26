@@ -395,7 +395,7 @@ routes.on(['GET', 'HEAD'], '/files/:id/content', async (c) => {
     c.req.query('admin') !== '1'
   ) {
     const increment = c.env.DB.prepare(
-      'UPDATE nodes SET download_count = download_count + 1 WHERE id = ?',
+      'UPDATE share_nodes SET download_count = download_count + 1 WHERE id = ?',
     )
       .bind(file.id)
       .run()

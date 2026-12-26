@@ -303,7 +303,7 @@ routes.patch('/folders/:id', async (c) => {
   }
 
   await c.env.DB.prepare(
-    `UPDATE nodes
+    `UPDATE share_nodes
      SET name = ?, description = ?, visibility = ?, password_hash = ?,
          updated_at = ?
      WHERE id = ?`,
@@ -337,7 +337,7 @@ routes.patch('/files/:id', async (c) => {
   }
 
   await c.env.DB.prepare(
-    'UPDATE nodes SET name = ?, description = ?, updated_at = ? WHERE id = ?',
+    'UPDATE share_nodes SET name = ?, description = ?, updated_at = ? WHERE id = ?',
   )
     .bind(name, description, Date.now(), id)
     .run();
@@ -381,7 +381,7 @@ routes.get('/files/:id/direct-links', async (c) => {
   }
 
   const result = await c.env.DB.prepare(
-    'SELECT * FROM direct_links WHERE node_id = ? ORDER BY created_at DESC',
+    'SELECT * FROM share_direct_links WHERE node_id = ? ORDER BY created_at DESC',
   )
     .bind(id)
     .all<DirectLinkRow>();
@@ -427,7 +427,7 @@ routes.post('/files/:id/direct-links', async (c) => {
   };
 
   await c.env.DB.prepare(
-    `INSERT INTO direct_links (id, token, node_id, created_at, expires_at)
+    `INSERT INTO share_direct_links (id, token, node_id, created_at, expires_at)
      VALUES (?, ?, ?, ?, ?)`,
   )
     .bind(
@@ -448,7 +448,7 @@ routes.post('/files/:id/direct-links', async (c) => {
 routes.delete('/direct-links/:id', async (c) => {
   const id = parseNodeId(c.req.param('id'));
   const result = await c.env.DB.prepare(
-    'DELETE FROM direct_links WHERE id = ?',
+    'DELETE FROM share_direct_links WHERE id = ?',
   )
     .bind(id)
     .run();
@@ -547,7 +547,7 @@ function parseAllowedExtensionsInput(value: unknown): string[] | null {
 
 routes.get('/upload-keys', async (c) => {
   const result = await c.env.DB.prepare(
-    'SELECT * FROM upload_keys ORDER BY created_at DESC',
+    'SELECT * FROM share_upload_keys ORDER BY created_at DESC',
   ).all<UploadKeyRow>();
 
   const targetPaths = new Map<string | null, string>();
@@ -638,7 +638,7 @@ routes.post('/upload-keys', async (c) => {
   const createdAt = Date.now();
 
   await c.env.DB.prepare(
-    `INSERT INTO upload_keys (
+    `INSERT INTO share_upload_keys (
        id, key_hash, name, parent_id, mode, expires_at, created_at,
        file_name, size, md5, sha1, sha256,
        max_files, max_total_size, allowed_extensions, allow_subfolders
@@ -680,7 +680,7 @@ routes.post('/upload-keys', async (c) => {
 routes.delete('/upload-keys/:id', async (c) => {
   const id = parseNodeId(c.req.param('id'));
   const result = await c.env.DB.prepare(
-    'DELETE FROM upload_keys WHERE id = ?',
+    'DELETE FROM share_upload_keys WHERE id = ?',
   )
     .bind(id)
     .run();
@@ -753,7 +753,7 @@ routes.post('/nodes/:id/move', async (c) => {
 
   try {
     await c.env.DB.prepare(
-      'UPDATE nodes SET parent_id = ?, name = ?, updated_at = ? WHERE id = ?',
+      'UPDATE share_nodes SET parent_id = ?, name = ?, updated_at = ? WHERE id = ?',
     )
       .bind(targetParentId, targetName, Date.now(), id)
       .run();
@@ -802,10 +802,10 @@ routes.delete('/nodes/:id', async (c) => {
     if (node.object_key) {
       await c.env.BUCKET.delete(node.object_key);
     }
-    await c.env.DB.prepare('DELETE FROM direct_links WHERE node_id = ?')
+    await c.env.DB.prepare('DELETE FROM share_direct_links WHERE node_id = ?')
       .bind(id)
       .run();
-    await c.env.DB.prepare('DELETE FROM nodes WHERE id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM share_nodes WHERE id = ?').bind(id).run();
     await touchParent(c.env.DB, node.parent_id);
     const payload: DeleteNodeResponse = {
       ok: true,
@@ -827,19 +827,19 @@ routes.delete('/nodes/:id', async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare(
       `WITH RECURSIVE sub(id) AS (
-        SELECT id FROM nodes WHERE id = ?
+        SELECT id FROM share_nodes WHERE id = ?
         UNION ALL
-        SELECT n.id FROM nodes n JOIN sub ON n.parent_id = sub.id
+        SELECT n.id FROM share_nodes n JOIN sub ON n.parent_id = sub.id
       )
-      DELETE FROM direct_links WHERE node_id IN (SELECT id FROM sub)`,
+      DELETE FROM share_direct_links WHERE node_id IN (SELECT id FROM sub)`,
     ).bind(id),
     c.env.DB.prepare(
       `WITH RECURSIVE sub(id) AS (
-        SELECT id FROM nodes WHERE id = ?
+        SELECT id FROM share_nodes WHERE id = ?
         UNION ALL
-        SELECT n.id FROM nodes n JOIN sub ON n.parent_id = sub.id
+        SELECT n.id FROM share_nodes n JOIN sub ON n.parent_id = sub.id
       )
-      DELETE FROM upload_keys WHERE parent_id IN (SELECT id FROM sub)`,
+      DELETE FROM share_upload_keys WHERE parent_id IN (SELECT id FROM sub)`,
     ).bind(id),
   ]);
 
@@ -900,7 +900,7 @@ routes.patch('/settings', async (c) => {
   for (const update of updates) {
     statements.push(
       c.env.DB.prepare(
-        `INSERT INTO settings (key, value) VALUES (?, ?)
+        `INSERT INTO share_settings (key, value) VALUES (?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
       ).bind(update.key, update.value),
     );
@@ -924,7 +924,7 @@ async function assertParentAvailable(
 ): Promise<void> {
   if (!parentId) return;
   const parent = await c.env.DB.prepare(
-    'SELECT id, kind FROM nodes WHERE id = ?',
+    'SELECT id, kind FROM share_nodes WHERE id = ?',
   )
     .bind(parentId)
     .first<{ id: string; kind: string }>();
