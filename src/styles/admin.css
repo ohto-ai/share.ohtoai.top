@@ -306,7 +306,8 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
-  padding: 4px 10px 4px 4px;
+  height: 40px;
+  padding: 0 10px 0 6px;
   border: 1px solid var(--border);
   background: var(--surface);
 }
@@ -315,8 +316,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   overflow: hidden;
   background: var(--accent-soft);
   color: var(--accent);

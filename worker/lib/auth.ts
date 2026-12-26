@@ -84,6 +84,19 @@ async function readAdminCookie(
 }
 
 /** SSO 只负责证明身份；登录成功后仍使用本应用自己的签名会话 Cookie。 */
+export async function readAdminIdentity(
+  c: Context<AppContext>,
+): Promise<AdminIdentity | null> {
+  return readAdminCookie(c);
+}
+
+export async function adminIdentityHasAccess(
+  env: Env,
+  admin: AdminIdentity,
+): Promise<boolean> {
+  return checkSsoUserPermission(env, admin.userId, adminPermission(env));
+}
+
 export async function issueSsoAdminSession(
   c: Context<AppContext>,
   user: { sub: string; email?: string; name?: string },

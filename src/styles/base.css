@@ -1042,3 +1042,45 @@ body:has(dialog[open]) {
     scroll-behavior: auto !important;
   }
 }
+/* Unified style: square corners everywhere */
+*, *::before, *::after { border-radius: 0 !important; }
+
+.header-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.header-account.is-forbidden { border-color: var(--border-strong); }
+.header-account-avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+}
+.header-account-email {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+@media (max-width: 760px) {
+  .header-account-email { display: none; }
+  .header-account { padding: 0 6px; }
+}

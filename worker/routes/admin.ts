@@ -23,10 +23,12 @@ import type {
 } from '../../shared/types';
 import type { AppContext } from '../env';
 import {
+  adminIdentityHasAccess,
   adminSession,
   clearAdminSession,
   getSessionSecret,
   issueSsoAdminSession,
+  readAdminIdentity,
   requireAdmin,
 } from '../lib/auth';
 import { detectContentType } from '../lib/content-types';
@@ -135,6 +137,22 @@ routes.get('/sso/callback', async (c) => {
     response.headers.append('Set-Cookie', cookie);
   }
   return response;
+});
+
+routes.get('/sso/session', async (c) => {
+  const identity = await readAdminIdentity(c);
+  if (!identity) {
+    return c.json({ authenticated: false, authorized: false });
+  }
+  const authorized = await adminIdentityHasAccess(c.env, identity);
+  const session = await adminSession(identity);
+  return c.json({
+    authenticated: true,
+    authorized,
+    email: identity.email,
+    name: identity.name ?? null,
+    avatarUrl: session.avatarUrl,
+  });
 });
 
 routes.use('*', requireAdmin);
