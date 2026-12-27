@@ -31,7 +31,8 @@ import {
   readAdminIdentity,
   requireAdmin,
 } from '../lib/auth';
-import { detectContentType } from '../lib/content-types';
+import { baseMimeType, detectContentType } from '../lib/content-types';
+import { AI_SAMPLE_MAX_BYTES, generateNodeDescription } from '../lib/ai';
 import {
   hashPassword,
   randomId,
@@ -347,6 +348,77 @@ routes.patch('/files/:id', async (c) => {
     throw new ApiError(500, '读取文件记录失败', 'DB_ERROR');
   }
   return c.json({ file: toAdminFileCard(updated) });
+});
+
+// 这些 MIME 类型按文本处理（HTML 除外：源码噪声大，不适合直接交给模型概括）。
+const AI_TEXT_MIME_TYPES = new Set([
+  'application/json',
+  'application/x-ndjson',
+  'application/xml',
+  'application/javascript',
+  'application/x-javascript',
+]);
+
+function isAiTextContentType(contentType: string | null): boolean {
+  const mime = baseMimeType(contentType ?? 'application/octet-stream');
+  if (mime === 'text/html') return false;
+  return mime.startsWith('text/') || AI_TEXT_MIME_TYPES.has(mime);
+}
+
+// AI 生成文件 / 文件夹说明（Workers AI，按 Neurons 计费）：只返回建议、不写库，
+// 管理员确认后通过 PATCH /files/:id 或 /folders/:id 保存。
+routes.post('/nodes/:id/ai-description', async (c) => {
+  if (!c.env.AI) {
+    throw new ApiError(
+      503,
+      '服务端未配置 Workers AI 绑定（wrangler.jsonc 的 ai.binding = "AI"）',
+      'AI_NOT_CONFIGURED',
+    );
+  }
+  const id = parseNodeId(c.req.param('id'));
+  const node = await getNode(c.env.DB, id);
+  if (!node) {
+    throw new ApiError(404, '文件或文件夹不存在', 'NOT_FOUND');
+  }
+
+  let input: Parameters<typeof generateNodeDescription>[1];
+  if (node.kind === 'folder') {
+    const children = await getChildNodes(c.env.DB, node.id);
+    if (children.length === 0) {
+      throw new ApiError(400, '空文件夹没有内容可供概括', 'EMPTY_FOLDER');
+    }
+    input = {
+      kind: 'folder',
+      name: node.name,
+      children: children.map((child) => (child.kind === 'folder' ? `${child.name}/` : child.name)),
+    };
+  } else {
+    if (!isAiTextContentType(node.content_type)) {
+      throw new ApiError(
+        400,
+        '仅支持纯文本、Markdown、代码、JSON、XML 等文本类文件生成说明',
+        'UNSUPPORTED_FILE',
+      );
+    }
+    if (!node.object_key) {
+      throw new ApiError(404, '文件内容不存在', 'NOT_FOUND');
+    }
+    const object = await c.env.BUCKET.get(node.object_key, {
+      range: { offset: 0, length: AI_SAMPLE_MAX_BYTES },
+    });
+    if (!object) {
+      throw new ApiError(404, '文件内容不存在', 'NOT_FOUND');
+    }
+    input = { kind: 'file', name: node.name, content: await object.text() };
+  }
+
+  try {
+    const description = await generateNodeDescription(c.env.AI, input);
+    return c.json({ description });
+  } catch (error) {
+    console.error('AI description failed', error);
+    throw new ApiError(502, 'AI 生成说明失败，请稍后再试', 'AI_FAILED');
+  }
 });
 
 interface DirectLinkRow {

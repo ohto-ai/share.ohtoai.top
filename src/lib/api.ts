@@ -171,6 +171,13 @@ export const api = {
       });
     },
 
+    aiDescribeNode(id: string): Promise<{ description: string }> {
+      return request(
+        `/api/admin/nodes/${encodeURIComponent(id)}/ai-description`,
+        { method: 'POST' },
+      );
+    },
+
     deleteNode(id: string): Promise<DeleteNodeResponse> {
       return request(`/api/admin/nodes/${encodeURIComponent(id)}`, {
         method: 'DELETE',

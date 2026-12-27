@@ -49,5 +49,10 @@
 			"migrations_dir": "migrations",
 			"migrations_table": "share_migrations"
 		}
-	]
+	],
+	// Workers AI：AI 生成文件 / 文件夹说明（/api/admin/nodes/:id/ai-description），
+	// 按 Neurons 计费（免费额度每天 10,000，同一账号下所有 Worker 共用）。
+	"ai": {
+		"binding": "AI"
+	}
 }

@@ -1,5 +1,5 @@
-import { Eye, EyeOff, Loader2, LockKeyhole } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff, Loader2, LockKeyhole, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type {
   AdminFolder,
   UpdateFolderInput,
@@ -56,18 +56,38 @@ export function FolderSettingsModal({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState('');
+  const aiRequest = useRef(0);
 
   useEffect(() => {
     if (!open) return;
+    aiRequest.current += 1;
     setName(folder?.name ?? '');
     setDescription(folder?.description ?? '');
     setVisibility(folder?.visibility ?? 'inherit');
     setPassword('');
     setShowPassword(false);
     setBusy(false);
+    setAiBusy(false);
     setError('');
   }, [open, folder]);
+
+  const generateDescription = async () => {
+    if (mode !== 'edit' || !folder || busy || aiBusy) return;
+    const seq = ++aiRequest.current;
+    setAiBusy(true);
+    try {
+      const result = await api.admin.aiDescribeNode(folder.id);
+      if (seq !== aiRequest.current) return;
+      setDescription(result.description);
+      toast.success('已生成描述，点击「保存设置」后生效');
+    } catch (caught) {
+      if (seq === aiRequest.current) toast.error(errorMessage(caught));
+    } finally {
+      if (seq === aiRequest.current) setAiBusy(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -148,11 +168,35 @@ export function FolderSettingsModal({
             />
           </label>
 
-          <label className="field">
-            <span className="field-label">
-              描述 <span className="field-hint">可选</span>
+          <div className="field">
+            <span className="field-label field-label-row">
+              <label htmlFor="folder-description">
+                描述 <span className="field-hint">可选</span>
+              </label>
+              {mode === 'edit' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm field-ai-btn"
+                  onClick={generateDescription}
+                  disabled={busy || aiBusy}
+                  title="让 Workers AI 根据文件夹里的子项名称生成一句描述"
+                >
+                  {aiBusy ? (
+                    <>
+                      <Loader2 size={13} className="spin" />
+                      生成中…
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={13} />
+                      AI 生成
+                    </>
+                  )}
+                </button>
+              ) : null}
             </span>
             <textarea
+              id="folder-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               placeholder="给访客看的简短说明"
@@ -160,7 +204,7 @@ export function FolderSettingsModal({
               maxLength={2000}
               disabled={busy}
             />
-          </label>
+          </div>
 
           <fieldset className="field visibility-fieldset" disabled={busy}>
             <legend className="field-label">可见性</legend>

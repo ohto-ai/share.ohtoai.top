@@ -774,6 +774,31 @@
   font-size: 11.5px;
 }
 
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.field-label-row label {
+  cursor: default;
+}
+
+.field-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.field-ai-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+
 .move-summary {
   display: flex;
   flex-direction: column;

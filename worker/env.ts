@@ -2,6 +2,8 @@ export interface Env {
   DB: D1Database;
   BUCKET: R2Bucket;
   ASSETS: Fetcher;
+  /** Workers AI 绑定，供 AI 生成文件 / 文件夹说明使用；未绑定时对应接口返回 503。 */
+  AI?: Ai;
   SESSION_SECRET?: string;
   /** 仅在本地 .dev.vars 中设置为 "true"，生产环境不要配置。 */
   DEV_MODE?: string;
